@@ -1,0 +1,19 @@
+{
+  "rows_used": 130,
+  "super_host_yes": 49,
+  "super_host_no": 81,
+  "test_size": 33,
+  "accuracy": 0.758,
+  "roc_auc": 0.782,
+  "precision": 0.643,
+  "recall": 0.75,
+  "baseline_accuracy": 0.636,
+  "weights": {
+    "price": -0.0304,
+    "rating": 1.5889,
+    "guests": -0.0296,
+    "response_rate": 0.0538,
+    "entire_place": -0.0579
+  },
+  "intercept": -11.694
+}

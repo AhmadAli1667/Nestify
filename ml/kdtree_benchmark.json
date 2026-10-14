@@ -1,0 +1,37 @@
+[
+  {
+    "n": 130,
+    "naive_ms": 0.0407,
+    "kdtree_build_ms": 3.9063,
+    "kdtree_query_ms": 0.0769,
+    "speedup_query_only": 0.5
+  },
+  {
+    "n": 1000,
+    "naive_ms": 0.2377,
+    "kdtree_build_ms": 0.2826,
+    "kdtree_query_ms": 0.0325,
+    "speedup_query_only": 7.3
+  },
+  {
+    "n": 5000,
+    "naive_ms": 0.2446,
+    "kdtree_build_ms": 0.9383,
+    "kdtree_query_ms": 0.0301,
+    "speedup_query_only": 8.1
+  },
+  {
+    "n": 20000,
+    "naive_ms": 0.9222,
+    "kdtree_build_ms": 3.9805,
+    "kdtree_query_ms": 0.029,
+    "speedup_query_only": 31.8
+  },
+  {
+    "n": 100000,
+    "naive_ms": 8.3026,
+    "kdtree_build_ms": 32.9281,
+    "kdtree_query_ms": 0.0467,
+    "speedup_query_only": 177.9
+  }
+]
