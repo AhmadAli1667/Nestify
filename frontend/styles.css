@@ -592,3 +592,4 @@ i.sk{display:block;height:12px;border-radius:6px}
 /* press-and-hold feedback on the map */
 .hold-ring{animation:holdgrow .65s ease-out forwards;transform-box:fill-box;transform-origin:center}
 @keyframes holdgrow{from{transform:scale(1);opacity:.4}to{transform:scale(3.2);opacity:1}}
+.lp-head{display:flex;align-items:center;justify-content:space-between}

@@ -316,10 +316,10 @@ function initMap(){
   setBase("map");
   dots = L.layerGroup();
   stationLayer = L.layerGroup().addTo(map);
-  ring = L.circle([P.lat, P.lng], {radius: 2000, color: MAP_RED, weight: 1.5, dashArray: "5 6", fill: false, interactive: false}).addTo(map);
+  ring = L.circle([P.lat, P.lng], {radius: 2000, color: "#EE5A24", weight: 1.5, dashArray: "5 6", fill: false, interactive: false}).addTo(map);
   pin = L.marker([P.lat, P.lng], {
     icon: L.divIcon({className: "pin", iconSize: [30, 42], iconAnchor: [15, 42],
-      html: `<svg viewBox="0 0 30 42"><path d="M15 41C15 41 1 25 1 15a14 14 0 0 1 28 0c0 10-14 26-14 26z" fill="${MAP_RED}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>`}),
+      html: `<svg viewBox="0 0 30 42"><path d="M15 41C15 41 1 25 1 15a14 14 0 0 1 28 0c0 10-14 26-14 26z" fill="#EE5A24" stroke="#fff" stroke-width="2"/><path d="M9.5 16.2L15 11.6l5.5 4.6v5.3h-3.6v-3.3h-3.8v3.3H9.5z" fill="#fff"/></svg>`}),
     draggable: true, zIndexOffset: 2000, keyboard: false
   }).addTo(map);
   pills = L.layerGroup().addTo(map);
@@ -327,7 +327,16 @@ function initMap(){
   // The pin moves only by dragging it, or by pressing and holding a spot on the map.
   // Clicks and double-clicks just pan and zoom, as on any map.
   const pinPopup = (lat, lng, title) => L.popup({offset: [0, -36]}).setLatLng([lat, lng]).setContent(viewButtons(lat, lng, title)).openOn(map);
-  const placePin = (lat, lng) => { map.closePopup(); movePin(lat, lng); pinPopup(lat, lng, "Around your new pin"); };
+  let popupAfterRelease = null;
+  const placePin = (lat, lng, later) => {
+    map.closePopup(); movePin(lat, lng);
+    if (later) popupAfterRelease = [lat, lng]; else pinPopup(lat, lng, "Around your new pin");
+  };
+  document.addEventListener("mouseup", () => {
+    if (!popupAfterRelease) return;
+    const [a, o] = popupAfterRelease; popupAfterRelease = null;
+    setTimeout(() => pinPopup(a, o, "Around your new pin"), 30);
+  });
   pin.on("dragstart", () => map.closePopup());
   pin.on("dragend", () => { const ll = pin.getLatLng(); placePin(ll.lat, ll.lng); });
   pin.on("click", () => { const ll = pin.getLatLng(); pinPopup(ll.lat, ll.lng, "Around your pin"); });
@@ -336,8 +345,8 @@ function initMap(){
   map.on("mousedown", e => {
     if (e.originalEvent.button !== 0) return;
     cancelHold();
-    const ring = L.circleMarker(e.latlng, {radius: 6, color: MAP_RED, weight: 2, fillOpacity: .15, interactive: false, className: "hold-ring", renderer: holdSvg}).addTo(map);
-    hold = {pt: e.containerPoint, ring, t: setTimeout(() => { const ll = e.latlng; cancelHold(); placePin(ll.lat, ll.lng); }, 650)};
+    const ring = L.circleMarker(e.latlng, {radius: 6, color: "#EE5A24", weight: 2, fillOpacity: .15, interactive: false, className: "hold-ring", renderer: holdSvg}).addTo(map);
+    hold = {pt: e.containerPoint, ring, t: setTimeout(() => { const ll = e.latlng; cancelHold(); placePin(ll.lat, ll.lng, true); }, 650)};
   });
   map.on("mousemove", e => { if (hold && hold.pt.distanceTo(e.containerPoint) > 6) cancelHold(); });
   map.on("mouseup dragstart zoomstart movestart", cancelHold);
@@ -360,6 +369,7 @@ function initMap(){
   for (const [id, layer] of Object.entries(toggles))
     $(id).addEventListener("change", e => e.target.checked ? layer.addTo(map) : map.removeLayer(layer));
   $("layToggle").onclick = () => { const open = $("layPanel").hidden; $("layPanel").hidden = !open; $("layToggle").setAttribute("aria-expanded", String(open)); };
+  $("layClose").onclick = () => { $("layPanel").hidden = true; $("layToggle").setAttribute("aria-expanded", "false"); };
   $("nearToggle").onclick = () => { $("near").hidden = !$("near").hidden; $("nearToggle").classList.toggle("on", !$("near").hidden); };
   $("layToggle").addEventListener("click", () => { if (!$("layPanel").hidden){ $("near").hidden = true; $("nearToggle").classList.remove("on"); } });
 }

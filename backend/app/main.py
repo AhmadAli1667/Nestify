@@ -301,6 +301,11 @@ def points():
 app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(FRONTEND / "icon.png", media_type="image/png")
+
+
 @app.get("/")
 def index():
     return FileResponse(FRONTEND / "index.html")
