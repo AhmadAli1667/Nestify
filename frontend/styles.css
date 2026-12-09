@@ -450,3 +450,65 @@ main{min-height:calc(100vh - 64px);align-items:start}
 .lc-url{display:block;font-size:12.5px;color:var(--muted,#777);word-break:break-all;margin-top:2px}
 .lc-acts{display:flex;gap:8px;flex-wrap:wrap}
 .lc-acts .btn{text-decoration:none}
+
+/* ---------- listing popup v2: photos left, details right, nothing to scroll past ---------- */
+dialog.lst{width:min(1320px,calc(100vw - 32px));height:min(880px,calc(100vh - 32px));max-height:none;max-width:none;overflow:hidden;border-radius:20px}
+dialog.lst .x-close{position:absolute;top:14px;right:14px;float:none;margin:0;z-index:20}
+.lst-grid{display:grid;grid-template-columns:minmax(0,1fr) 430px;height:100%}
+.lst-grid .media{display:flex;flex-direction:column;min-height:0;min-width:0;background:#0f0f0f}
+.lst-grid .pane{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.lst-grid .pane[hidden]{display:none!important}
+.lst-grid .gal-main{flex:1;min-height:0;aspect-ratio:auto;overflow:hidden}
+.lst-grid .gal-main img{width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s}
+.lst-grid .gal-main img.in,.lst-grid .gal-main img:not(#galImg){opacity:1}
+.lst-grid .gal-thumbs{flex:none;padding:10px 12px 14px}
+.lst-grid .sv-frame{flex:1;height:auto;aspect-ratio:auto;min-height:0}
+.lst-grid .sat-map{flex:1;aspect-ratio:auto;min-height:0}
+.lst-grid .sv-note{margin:0;padding:8px 14px;font-size:12px;color:#aaa;background:#0f0f0f}
+.lst-side{overflow-y:auto;padding:30px 28px 28px;display:grid;gap:14px;align-content:start;min-width:0}
+.lst-side .lst-main{gap:14px}
+.lst-side h2{margin:0 44px 0 0;font-size:22px;letter-spacing:-.015em;text-wrap:balance}
+.lst-side h3{margin:6px 0 0;font-size:16px}
+.lst-side .price-card{position:static;padding:18px}
+.lst-side .subs,.lst-side .amen{grid-template-columns:1fr 1fr}
+@media (max-width:900px){
+  dialog.lst{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
+  .lst-grid{grid-template-columns:1fr;grid-template-rows:48vh auto;overflow-y:auto}
+  .lst-side{overflow:visible;padding:20px 18px 28px}
+  .lst-side .subs,.lst-side .amen{grid-template-columns:1fr}
+}
+
+/* loading blocks (photos, 360°, satellite, details) */
+.loading{display:grid;justify-items:center;gap:6px;padding:18px;color:var(--ink-2);font-size:13px;text-align:center}
+.loading .ld-anim{width:96px;height:96px}
+.loading b{font-weight:700}
+.loading.dark{position:absolute;inset:0;z-index:5;place-content:center;background:#0f0f0f;color:#ddd}
+.gal-main .loading.dark{background:transparent;pointer-events:none}
+
+/* intermission while a shortlist link opens */
+.intermission{position:fixed;inset:0;z-index:5000;background:linear-gradient(180deg,var(--accent-soft),#fff 60%);display:grid;place-items:center;transition:opacity .45s}
+.intermission.out{opacity:0}
+.im-box{display:grid;justify-items:center;gap:8px;text-align:center;padding:24px}
+.im-anim{width:200px;height:200px}
+.im-box b{font-size:20px;letter-spacing:-.01em}
+.im-sub{color:var(--ink-2);font-size:14px}
+body.im-on{overflow:hidden}
+
+/* area info: a small card, closed until asked for */
+.near{width:min(290px,calc(100% - 32px));padding:12px 14px;gap:8px;border-radius:14px}
+.nr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.nr-head span{font-weight:600;color:var(--ink-2)}
+.nr-x{width:26px;height:26px;border:0;border-radius:50%;background:var(--soft);display:grid;place-items:center;cursor:pointer;flex:none}
+.nr-x svg{width:13px;height:13px}
+.nr-stats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink-2)}
+.nr-stats b{color:var(--ink);font-weight:800}
+.nr-st{display:grid;gap:2px;font-size:12px}
+.nr-st i{font-style:normal;color:var(--ink-3)}
+.nr-cats{display:flex;flex-wrap:wrap;gap:5px}
+.nr-cats:empty{display:none}
+.nr-cats span{background:var(--soft);border-radius:999px;padding:3px 9px;font-size:11.5px;color:var(--ink-2)}
+.nr-cats b{color:var(--ink)}
+
+/* map markers in red */
+.pill.top{border:2px solid #E03131}
+.pill.hot{background:#E03131;border-color:#E03131;color:#fff}

@@ -181,6 +181,7 @@ api("/api/config").then(c => { GOOGLE_KEY = c.google_maps_key; }).catch(() => {}
 
 /* Base maps, like Google's "Layers" switcher. All free, no key needed. */
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const MAP_RED = "#E03131";  // pins and rings on the map
 const OSM_ATTR = "&copy; OpenStreetMap contributors";
 const BASES = {
   map: {label: "Map", layers: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom: 19, maxZoom: 20, attribution: OSM_ATTR})]},
@@ -209,14 +210,30 @@ function streetViewSrc(lat, lng){
     ? `https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(GOOGLE_KEY)}&location=${lat},${lng}&radius=150&fov=90`
     : `https://maps.google.com/maps?q=&layer=c&cbll=${lat},${lng}&cbp=11,0,0,0,0&output=svembed`;
 }
+/* Street View inside a pane, with a loading animation until Google's viewer has loaded. */
+function svInto(pane, lat, lng, note){
+  pane.innerHTML = "";
+  const wait = loader(pane, "Loading 360° view…", true);
+  const f = document.createElement("iframe");
+  f.className = "sv-frame"; f.title = "Street View 360°"; f.allowFullscreen = true;
+  f.onload = () => setTimeout(() => wait.remove(), 700);
+  setTimeout(() => wait.remove(), 15000);
+  f.src = streetViewSrc(lat, lng);
+  pane.appendChild(f);
+  if (note){ const p = document.createElement("p"); p.className = "sv-note"; p.textContent = note; pane.appendChild(p); }
+}
 function streetView(lat, lng, title){
-  $("detail").innerHTML = `<button class="x-close" type="button" aria-label="Close">${X_ICON}</button>
-    <div class="media"><iframe class="sv-frame" title="Street View 360°" allowfullscreen loading="lazy" src="${streetViewSrc(lat, lng)}"></iframe></div>
-    <div class="lst-body one"><div><h2>${esc(title || "Street View")}</h2>
-    <p class="muted">Drag to look around, click the arrows to walk. If Google has no photos exactly here, it shows the nearest street.</p>
-    <p><a class="btn" href="${streetViewUrl(lat, lng)}" target="_blank" rel="noopener">Open in Google Maps</a></p></div></div>`;
-  $("detail").querySelector(".x-close").onclick = () => $("detail").close();
-  if (!$("detail").open) $("detail").showModal();
+  const dlg = $("detail");
+  dlg.innerHTML = `<button class="x-close" type="button" aria-label="Close">${X_ICON}</button>
+    <div class="lst-grid">
+      <div class="media"><div class="pane" id="svPane"></div></div>
+      <div class="lst-side"><h2>${esc(title || "Street View")}</h2>
+        <p class="muted">Drag to look around, click the arrows to walk. If Google has no photos exactly here, it shows the nearest street.</p>
+        <p><a class="btn" href="${streetViewUrl(lat, lng)}" target="_blank" rel="noopener">Open in Google Maps</a></p></div>
+    </div>`;
+  dlg.querySelector(".x-close").onclick = () => dlg.close();
+  svInto($("svPane"), lat, lng);
+  if (!dlg.open) dlg.showModal();
 }
 function satelliteAt(lat, lng){ setBase("satellite"); map.setView([lat, lng], 18); }
 
@@ -237,10 +254,10 @@ function initMap(){
   setBase("map");
   dots = L.layerGroup();
   stationLayer = L.layerGroup().addTo(map);
-  ring = L.circle([P.lat, P.lng], {radius: 2000, color: "#EE5A24", weight: 1.5, dashArray: "5 6", fill: false, interactive: false}).addTo(map);
+  ring = L.circle([P.lat, P.lng], {radius: 2000, color: MAP_RED, weight: 1.5, dashArray: "5 6", fill: false, interactive: false}).addTo(map);
   pin = L.marker([P.lat, P.lng], {
     icon: L.divIcon({className: "pin", iconSize: [30, 42], iconAnchor: [15, 42],
-      html: `<svg viewBox="0 0 30 42"><path d="M15 41C15 41 1 25 1 15a14 14 0 0 1 28 0c0 10-14 26-14 26z" fill="#EE5A24" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>`}),
+      html: `<svg viewBox="0 0 30 42"><path d="M15 41C15 41 1 25 1 15a14 14 0 0 1 28 0c0 10-14 26-14 26z" fill="${MAP_RED}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>`}),
     draggable: true, zIndexOffset: 2000, keyboard: false
   }).addTo(map);
   pills = L.layerGroup().addTo(map);
@@ -264,6 +281,7 @@ function initMap(){
     $(id).addEventListener("change", e => e.target.checked ? layer.addTo(map) : map.removeLayer(layer));
   $("layToggle").onclick = () => { const open = $("layPanel").hidden; $("layPanel").hidden = !open; $("layToggle").setAttribute("aria-expanded", String(open)); };
   $("nearToggle").onclick = () => { $("near").hidden = !$("near").hidden; $("nearToggle").classList.toggle("on", !$("near").hidden); };
+  $("layToggle").addEventListener("click", () => { if (!$("layPanel").hidden){ $("near").hidden = true; $("nearToggle").classList.remove("on"); } });
 }
 
 function renderStations(list){
@@ -277,7 +295,7 @@ function showResults(){
   app.dataset.view = "results";
   window.scrollTo({top: 0});
   if (!map) initMap(); else map.invalidateSize();
-  search();
+  return search();
 }
 $("newSearch").onclick = () => {
   app.dataset.view = "chat";
@@ -350,6 +368,7 @@ async function search(){
     hot = -1;
     renderHeader(); renderPicks(); renderCards(); renderPills(); renderArea(r.area);
     loadNearby(P.lat, P.lng);
+    results.slice(0, TOP).forEach(prefetch);  // so the top picks open instantly
   } catch {
     $("resTitle").textContent = "Couldn't reach the Nestify server. Is it running?";
   }
@@ -362,7 +381,17 @@ function renderHeader(){
     : "Try a higher budget, a longer stay, “Any place”, or ask the chat to look further away.";
 }
 
-const photo = (x, big) => x.photo ? `<img src="${esc(big ? x.photo_large : x.photo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
+/* Photos load straight from an image CDN (sharp, resized, cached worldwide); our server is the fallback. */
+const CDN = (p, w) => `https://wsrv.nl/?url=a0.muscache.com/pictures/${p}&w=${w}&output=webp&q=82`;
+const srcset = (p, widths) => widths.map(w => `${CDN(p, w)} ${w}w`).join(", ");
+window.imgFallback = img => {
+  const fb = img.dataset.fb;
+  img.removeAttribute("srcset");
+  if (fb && !img.dataset.tried){ img.dataset.tried = 1; img.src = fb; } else img.remove();
+};
+const photo = (x, big) => x.photo_path
+  ? `<img src="${esc(CDN(x.photo_path, 720))}" srcset="${esc(srcset(x.photo_path, [480, 720, 1080]))}" sizes="${big ? "320px" : "280px"}" alt="" loading="${big ? "eager" : "lazy"}" decoding="async" data-fb="${esc(big ? x.photo_large : x.photo)}" onerror="imgFallback(this)">`
+  : x.photo ? `<img src="${esc(big ? x.photo_large : x.photo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
 const stars = x => `<span class="star">★ ${x.rating?.toFixed(2) ?? "–"} <small>(${x.reviews})</small></span>`;
 const kind = x => `${esc(x.room)}${x.bedrooms ? " · " + x.bedrooms + (x.bedrooms > 1 ? " bedrooms" : " bedroom") : ""}`;
 const station = x => x.station ? `<div class="nm">${x.station.type === "Ferry" ? "Ferry pier" : esc(x.station.type)} · ${esc(x.station.name)} · ${x.station.distance_m} m</div>` : "";
@@ -433,6 +462,7 @@ function renderPills(){
 function setHot(k){
   if (k === hot) return;
   hot = k;
+  if (k >= 0) prefetch(results[k]);
   document.querySelectorAll("[data-k]").forEach(c => c.classList.toggle("hot", +c.dataset.k === k));
   pillMarkers.forEach((m, i) => {
     m.getElement()?.querySelector(".pill")?.classList.toggle("hot", i === k);
@@ -441,13 +471,15 @@ function setHot(k){
 }
 
 function renderArea(a){
-  $("near").innerHTML = `<h3>Around your pin${a.district ? " · " + esc(a.district) : ""}</h3>
-    <div class="stats"><div><b>${a.stays_within_2km.toLocaleString("en-US")}</b><span>stays within 2 km</span></div>
-    <div><b>${a.median_price_2km ? fmtK(a.median_price_2km) : "–"}</b><span>median / night</span></div>
-    <div><b>${results.length ? dist(results[0].distance_m) : "–"}</b><span>to your #1</span></div></div>
-    <h4>Transport</h4>
-    <ul>${a.stations.map(s => `<li><span>${esc(s.name)} <span class="sub">${esc(s.type)}</span></span><span>${dist(s.distance_m)}</span></li>`).join("")}</ul>
-    <h4>Within 600 m</h4><div class="cats" id="cats"><div class="cat"><span>Loading…</span></div></div>`;
+  // A small card: three numbers, the two closest stops, and what's nearby as chips.
+  $("near").innerHTML = `<div class="nr-head"><b>Around your pin${a.district ? ` <span>· ${esc(a.district)}</span>` : ""}</b>
+      <button type="button" class="nr-x" aria-label="Hide area info">${X_ICON}</button></div>
+    <div class="nr-stats"><span><b>${a.stays_within_2km.toLocaleString("en-US")}</b> stays ≤ 2 km</span>
+      <span><b>${a.median_price_2km ? fmtK(a.median_price_2km) : "–"}</b> median</span>
+      <span><b>${results.length ? dist(results[0].distance_m) : "–"}</b> to #1</span></div>
+    ${a.stations.length ? `<div class="nr-st">${a.stations.slice(0, 2).map(s => `<span>${esc(s.name)} <i>${esc(s.type)} · ${dist(s.distance_m)}</i></span>`).join("")}</div>` : ""}
+    <div class="nr-cats" id="cats"></div>`;
+  $("near").querySelector(".nr-x").onclick = () => { $("near").hidden = true; $("nearToggle").classList.remove("on"); };
   renderStations(a.stations_map || []);
 }
 let nearSeq = 0;
@@ -457,11 +489,11 @@ async function loadNearby(lat, lng){
   try {
     const r = await api(`/api/nearby?lat=${lat}&lng=${lng}`);
     if (my !== nearSeq || !$("cats")) return;
-    if (!r.ok){ $("cats").innerHTML = `<div class="cat"><span>OpenStreetMap is busy right now. Move the pin to try again.</span></div>`; return; }
-    $("cats").innerHTML = r.categories.map(c => `<div class="cat"><b>${c.count} · ${esc(c.name)}</b><span>${c.nearest[0] ? esc(c.nearest[0].name) + " · " + dist(c.nearest[0].distance_m) : "None nearby"}</span></div>`).join("");
+    if (!r.ok){ $("cats").remove(); return; }
+    $("cats").innerHTML = r.categories.filter(c => c.count).map(c => `<span title="${c.nearest[0] ? esc(c.nearest[0].name) + " · " + dist(c.nearest[0].distance_m) : ""}"><b>${c.count}</b> ${esc(c.name.split(/ & |,/)[0].toLowerCase())}</span>`).join("");
     for (const c of r.categories) for (const p of c.nearest)
       L.circleMarker([p.lat, p.lng], {radius: 4, color: "#fff", weight: 1.5, fillColor: "#6B6966", fillOpacity: 1}).bindTooltip(`${esc(p.name)} · ${esc(c.name)}`).addTo(poiLayer);
-  } catch { if ($("cats")) $("cats").innerHTML = `<div class="cat"><span>Couldn't load nearby places.</span></div>`; }
+  } catch { if ($("cats")) $("cats").remove(); }
 }
 
 /* ---------- listing popup: everything about the place ---------- */
@@ -486,23 +518,53 @@ async function openDetail(k){
 }
 const NIGHTS_DEFAULT = 30;
 const stayNights = () => (P && P.nights) || NIGHTS_DEFAULT;
+
+// Listing details are fetched once and kept; the top picks are fetched ahead of time.
+const detailCache = new Map();
+function getDetail(id){
+  if (!detailCache.has(id)) detailCache.set(id, api(`/api/listing/${encodeURIComponent(id)}`).catch(e => { detailCache.delete(id); throw e; }));
+  return detailCache.get(id);
+}
+const prefetch = x => { if (x) getDetail(x.id).catch(() => {}); };
+
+/* A small "loading" block with Nesto's search animation. */
+function loader(box, text, dark){
+  const el = document.createElement("div");
+  el.className = "loading" + (dark ? " dark" : "");
+  el.innerHTML = `<span class="ld-anim"></span><b>${esc(text)}</b>`;
+  box.appendChild(el);
+  play(el.querySelector(".ld-anim"), "search", {speed: 1.4});
+  return el;
+}
+
+const GAL_SIZES = "(min-width: 900px) 64vw, 100vw";
+function galImg(path, fallback){
+  return path ? {src: CDN(path, 1600), srcset: srcset(path, [960, 1600, 2400]), fb: fallback} : {src: fallback, srcset: "", fb: ""};
+}
+
 async function openListing(x){
   const dlg = $("detail");
+  const cover = galImg(x.photo_path, x.photo_large);
   dlg.innerHTML = `<button class="x-close" type="button" aria-label="Close">${X_ICON}</button>
-    <div class="media"><div class="gal-main">${x.photo_large ? `<img src="${esc(x.photo_large)}" alt="">` : ""}</div></div>
-    <div class="lst-body"><div><h2>${esc(x.name)}</h2><p class="muted">Loading details…</p></div></div>`;
+    <div class="lst-grid">
+      <div class="media"><div class="pane"><div class="gal-main">${cover.src ? `<img src="${esc(cover.src)}" srcset="${esc(cover.srcset)}" sizes="${GAL_SIZES}" alt="">` : ""}</div></div></div>
+      <div class="lst-side"><h2>${esc(x.name)}</h2><div id="lstWait"></div></div>
+    </div>`;
   dlg.querySelector(".x-close").onclick = () => dlg.close();
+  loader($("lstWait"), "Loading the details…");
   if (!dlg.open) dlg.showModal();
   let d;
-  try { d = await api(`/api/listing/${encodeURIComponent(x.id)}`); }
-  catch { dlg.querySelector(".muted").textContent = "Couldn't load the full details right now."; return; }
+  try { d = await getDetail(x.id); }
+  catch { if ($("lstWait")) $("lstWait").innerHTML = '<p class="muted">Couldn\'t load the full details right now.</p>'; return; }
   if (!dlg.open) return;
   renderListing(dlg, x, d);
 }
 
 function renderListing(dlg, x, d){
-  const photos = d.photos.length ? d.photos : (x.photo_large ? [x.photo_large] : []);
-  const thumbs = d.thumbs.length ? d.thumbs : photos;
+  const paths = d.photo_paths && d.photo_paths.length ? d.photo_paths : null;
+  const proxied = d.photos.length ? d.photos : (x.photo_large ? [x.photo_large] : []);
+  const photos = paths ? paths.map((p, i) => galImg(p, proxied[i])) : proxied.map(u => galImg(null, u));
+  const thumbs = paths ? paths.map(p => CDN(p, 240)) : (d.thumbs.length ? d.thumbs : proxied);
   const sub = [["Cleanliness", d.cleanliness], ["Accuracy", d.accuracy], ["Check-in", d.checkin], ["Communication", d.communication], ["Location", d.location], ["Value", d.value]].filter(([, v]) => v != null);
   const amen = d.amenities || [];
   const facts = [
@@ -518,6 +580,7 @@ function renderListing(dlg, x, d){
   if (x.distance_m == null && P && P.lat != null && x.lat != null) x.distance_m = Math.round(haversine(P.lat, P.lng, x.lat, x.lng));
 
   dlg.innerHTML = `<button class="x-close" type="button" aria-label="Close">${X_ICON}</button>
+   <div class="lst-grid">
     <div class="media">
       <div class="tabs" role="tablist">
         <button class="on" data-tab="photos" role="tab">Photos <small>${photos.length}</small></button>
@@ -525,13 +588,13 @@ function renderListing(dlg, x, d){
         <button data-tab="sat" role="tab">Satellite</button>
       </div>
       <div class="pane" data-pane="photos">
-        <div class="gal-main"><img id="galImg" alt=""><button class="gal-nav prev" aria-label="Previous photo">‹</button><button class="gal-nav next" aria-label="Next photo">›</button><span class="gal-count" id="galCount"></span></div>
-        <div class="gal-thumbs" id="galThumbs">${thumbs.map((t, i) => `<button data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>
+        <div class="gal-main" id="galMain"><img id="galImg" alt="" sizes="${GAL_SIZES}"><button class="gal-nav prev" aria-label="Previous photo">‹</button><button class="gal-nav next" aria-label="Next photo">›</button><span class="gal-count" id="galCount"></span></div>
+        <div class="gal-thumbs" id="galThumbs">${thumbs.map((t, i) => `<button data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'"></button>`).join("")}</div>
       </div>
       <div class="pane" data-pane="sv" hidden></div>
       <div class="pane" data-pane="sat" hidden><div class="sat-map" id="satMap"></div></div>
     </div>
-    <div class="lst-body">
+    <div class="lst-side">
       <div class="lst-main">
         <h2>${esc(d.name)}</h2>
         <p class="muted">${esc(d.property_type)} in ${esc(d.neighbourhood)}</p>
@@ -540,6 +603,16 @@ function renderListing(dlg, x, d){
           ${d.rating != null ? `<span class="big-star">★ ${d.rating.toFixed(2)}</span><span class="stars" aria-hidden="true">${starRow(d.rating)}</span><span class="muted">${plural(d.number_of_reviews, "review")}${years ? ` · on Airbnb for ${plural(years, "year")}` : ""}</span>` : `<span class="muted">No ratings yet</span>`}
           ${d.host_is_superhost ? `<span class="badge-sh">Superhost</span>` : ""}
         </div>
+        <aside class="price-card">
+          <div class="pc-price"><b>${fmt(x.price)}</b> <span>night</span></div>
+          <div class="pc-row"><span>${fmt(x.price)} × ${nights} nights</span><b>${fmt(total)}</b></div>
+          <div class="pc-row"><span>${ic("moon")}Minimum stay</span><b class="${nightsOk ? "" : "warn"}">${plural(d.minimum_nights, "night")}</b></div>
+          ${x.distance_m != null && P ? `<div class="pc-row"><span>${ic("pin")}From ${esc(P.place)}</span><b>${dist(x.distance_m)}</b></div>` : ""}
+          ${x.station ? `<div class="pc-row"><span>${ic("train")}${esc(x.station.name)} ${esc(x.station.type.toLowerCase())}</span><b>${x.station.distance_m} m</b></div>` : ""}
+          ${P && P.budget && x.price <= P.budget ? `<p class="fit">✓ Within your ${fmt(P.budget)} budget</p>` : ""}
+          <a class="btn main wide" href="${esc(d.listing_url || x.url)}" target="_blank" rel="noopener">View on Airbnb</a>
+          <p class="muted small">Prices from Sep 2026. Check current price and dates on Airbnb.</p>
+        </aside>
         ${sub.length ? `<div class="subs">${sub.map(([l, v]) => `<div><span>${l}</span><i><b style="width:${(v / 5) * 100}%"></b></i><em>${v.toFixed(1)}</em></div>`).join("")}</div>` : ""}
         ${d.host_name ? `<div class="host">${d.host_picture ? `<img src="${esc(d.host_picture)}" alt="">` : `<span class="host-i">${esc(d.host_name[0])}</span>`}
           <div><b>Hosted by ${esc(d.host_name)}</b><span class="muted">${d.host_is_superhost ? "Superhost · " : ""}${d.host_listings ? plural(d.host_listings, "listing") : ""}</span></div></div>` : ""}
@@ -548,29 +621,33 @@ function renderListing(dlg, x, d){
           ${amen.length > 12 ? `<button class="link" id="amenMore" type="button">Show all ${amen.length} amenities</button>` : ""}` : ""}
         ${d.neighborhood_overview ? `<h3>The neighbourhood</h3><p class="desc">${esc(d.neighborhood_overview).replace(/\n/g, "<br>")}</p>` : ""}
       </div>
-      <aside class="price-card">
-        <div class="pc-price"><b>${fmt(x.price)}</b> <span>night</span></div>
-        <div class="pc-row"><span>${fmt(x.price)} × ${nights} nights</span><b>${fmt(total)}</b></div>
-        <div class="pc-row"><span>${ic("moon")}Minimum stay</span><b class="${nightsOk ? "" : "warn"}">${plural(d.minimum_nights, "night")}</b></div>
-        ${x.distance_m != null && P ? `<div class="pc-row"><span>${ic("pin")}From ${esc(P.place)}</span><b>${dist(x.distance_m)}</b></div>` : ""}
-        ${x.station ? `<div class="pc-row"><span>${ic("train")}${esc(x.station.name)} ${esc(x.station.type.toLowerCase())}</span><b>${x.station.distance_m} m</b></div>` : ""}
-        ${P && P.budget && x.price <= P.budget ? `<p class="fit">✓ Within your ${fmt(P.budget)} budget</p>` : ""}
-        <a class="btn main wide" href="${esc(d.listing_url || x.url)}" target="_blank" rel="noopener">View on Airbnb</a>
-        <p class="muted small">Prices from Sep 2026. Check current price and dates on Airbnb.</p>
-      </aside>
-    </div>`;
+    </div>
+   </div>`;
 
   dlg.querySelector(".x-close").onclick = () => dlg.close();
-  // gallery
-  let i = 0;
+  // gallery: the whole photo always fits; a spinner shows while a photo is on its way
+  let i = 0, galWait = null;
+  const img = $("galImg");
+  img.onload = () => { img.classList.add("in"); if (galWait){ galWait.remove(); galWait = null; } };
+  img.onerror = () => {
+    const ph = photos[i];
+    if (ph && ph.fb && !img.dataset.tried){ img.dataset.tried = 1; img.removeAttribute("srcset"); img.src = ph.fb; }
+    else if (galWait){ galWait.remove(); galWait = null; }
+  };
   const show = n => {
     if (!photos.length) return;
     i = (n + photos.length) % photos.length;
-    $("galImg").src = photos[i];
+    const ph = photos[i];
+    img.classList.remove("in"); delete img.dataset.tried;
+    if (!galWait) galWait = loader($("galMain"), "Loading photo…", true);
+    if (ph.srcset) img.srcset = ph.srcset; else img.removeAttribute("srcset");
+    img.src = ph.src;
+    if (img.complete && img.naturalWidth) img.onload();
     $("galCount").textContent = `${i + 1} / ${photos.length}`;
     $("galThumbs").querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === i));
     $("galThumbs").children[i]?.scrollIntoView({block: "nearest", inline: "center", behavior: "smooth"});
-    if (photos[i + 1]) new Image().src = photos[i + 1];
+    const nx = photos[i + 1];
+    if (nx){ const pre = new Image(); pre.sizes = GAL_SIZES; if (nx.srcset) pre.srcset = nx.srcset; pre.src = nx.src; }
   };
   show(0);
   dlg.querySelector(".prev").onclick = () => show(i - 1);
@@ -585,13 +662,17 @@ function renderListing(dlg, x, d){
     dlg.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
     if (b.dataset.tab === "sv"){
       const pane = dlg.querySelector('[data-pane="sv"]');
-      if (!pane.firstChild) pane.innerHTML = `<iframe class="sv-frame" title="Street View 360°" allowfullscreen src="${streetViewSrc(x.lat, x.lng)}"></iframe>
-        <p class="sv-note">Street View shows the street nearest this listing. Exact addresses are hidden until booking.</p>`;
+      if (!pane.firstChild) svInto(pane, x.lat, x.lng, "Street View shows the street nearest this listing. Exact addresses are hidden until booking.");
     }
     if (b.dataset.tab === "sat" && !satMap){
+      const pane = dlg.querySelector('[data-pane="sat"]');
+      const wait = loader(pane, "Loading satellite view…", true);
       satMap = L.map("satMap", {zoomControl: true, attributionControl: true}).setView([x.lat, x.lng], 18);
-      BASES.satellite.layers().forEach(l => l.addTo(satMap));
-      L.circle([x.lat, x.lng], {radius: 60, color: "#EE5A24", weight: 2, fillOpacity: .12}).addTo(satMap);
+      const layers = BASES.satellite.layers();
+      layers.forEach(l => l.addTo(satMap));
+      layers[0].once("load", () => wait.remove());
+      setTimeout(() => wait.remove(), 12000);
+      L.circle([x.lat, x.lng], {radius: 60, color: MAP_RED, weight: 2, fillOpacity: .12}).addTo(satMap);
     }
   };
   // description and amenities
@@ -777,7 +858,25 @@ function restoreThread(box, msgs){
   if (linked){
     P = linked;
     greet(); $("examples").hidden = true;
-    showResults();
+    // Intermission: Nesto's animation until the listings, their photos and the map are all ready.
+    const im = $("intermission");
+    im.hidden = false; document.body.classList.add("im-on");
+    play($("imAnim"), "search", {speed: 1.2});
+    const started = Date.now();
+    const timeout = ms => new Promise(r => setTimeout(r, ms));
+    const tilesReady = () => new Promise(r => {
+      const l = baseGroup && baseGroup.getLayers()[0];
+      if (!l || !l.isLoading || !l.isLoading()) return setTimeout(r, 300);
+      l.once("load", r);
+    });
+    const photosReady = () => Promise.all([...document.querySelectorAll("#picks img")].map(img =>
+      img.complete ? null : new Promise(r => { img.addEventListener("load", r, {once: true}); img.addEventListener("error", r, {once: true}); })));
+    const ready = showResults().then(() => Promise.all([tilesReady(), photosReady()]));
+    Promise.race([ready, timeout(15000)]).then(async () => {
+      await timeout(Math.max(0, 900 - (Date.now() - started)));
+      im.classList.add("out");
+      setTimeout(() => { im.hidden = true; im.classList.remove("out"); document.body.classList.remove("im-on"); }, 450);
+    });
     refine.messages = [];
     say($("thread2"), "a", `Here's your shortlist near ${P.place}! Want to change anything? Try “cheaper”, “closer”, or “move me to Beşiktaş”.`);
     $("fabDot").hidden = false;

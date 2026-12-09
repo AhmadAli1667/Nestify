@@ -19,6 +19,7 @@ import time  # noqa: E402
 from fastapi import FastAPI, Request  # noqa: E402
 import httpx  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
@@ -35,6 +36,7 @@ FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
 
 store = load()
 app = FastAPI(title="Nestify")
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 PHOTO_CACHE = store_db.CACHE / "photos"
 COVER = dict(zip(store.listing_id, store.photo))
 
@@ -69,7 +71,10 @@ def health():
 
 @app.post("/api/search")
 def search(q: SearchIn):
-    return ranking.search(store, q.lat, q.lng, q.budget, q.guests, q.nights, q.room, q.min_rating, q.limit, q.max_km)
+    out = ranking.search(store, q.lat, q.lng, q.budget, q.guests, q.nights, q.room, q.min_rating, q.limit, q.max_km)
+    for r in out["results"]:
+        r["photo_path"] = photos.path_of(COVER.get(r["id"]))  # lets the browser load it from the image CDN directly
+    return out
 
 
 CHAT_LIMIT = int(os.getenv("NESTIFY_CHAT_LIMIT", "40"))  # chat messages per visitor per 10 minutes
@@ -136,6 +141,7 @@ async def listing(listing_id: str):
     if d is None:
         raise HTTPException(404)
     paths = await photos.gallery(listing_id, d.get("picture_url"))
+    d["photo_paths"] = paths
     d["photos"] = [f"/photo?p={quote(p)}&w=1200" for p in paths]
     d["thumbs"] = [f"/photo?p={quote(p)}&w=480" for p in paths]
     d["host_picture"] = (f"/photo?p={quote(hp)}&w=480" if (hp := photos.path_of(d.get("host_picture_url"))) else None)
@@ -209,6 +215,7 @@ def _listing_hit(r: dict) -> dict:
             "station": ranking.nearest_station(store, lat, lng) if lat is not None else None,
             "photo": f"/img/{r['id']}/480" if COVER.get(r["id"]) else None,
             "photo_large": f"/img/{r['id']}/1200" if COVER.get(r["id"]) else None,
+            "photo_path": photos.path_of(COVER.get(r["id"])),
             "url": f"https://www.airbnb.com/rooms/{r['id']}"}
 
 
