@@ -30,14 +30,26 @@ async function play(el, name, opts = {}){
   if (!data) return null;
   el.innerHTML = "";
   const a = lottie.loadAnimation({container: el, renderer: "svg", loop: opts.loop ?? true,
-    autoplay: !reduceMotion || opts.once, animationData: JSON.parse(JSON.stringify(data))});
+    autoplay: !opts.still && (!reduceMotion || opts.once), animationData: JSON.parse(JSON.stringify(data))});
   if (opts.speed) a.setSpeed(opts.speed);
+  if (opts.still) a.goToAndStop(0, true);
+  el._anim = a;
   return a;
 }
+/* Nesto stays still and only moves while a message is being written (yours or his). */
 let heroOwl;
-play($("owlHero"), "owl").then(a => heroOwl = a);
-play($("fabOwl"), "owl", {speed: .8});
-play($("ctaOwl"), "owl", {speed: .9});
+play($("owlHero"), "owl", {still: true}).then(a => heroOwl = a);
+play($("fabOwl"), "owl", {still: true, speed: .8});
+play($("ctaOwl"), "owl", {still: true});
+let owlTimer = 0;
+function owlsMove(on){
+  const live = [heroOwl, $("fabOwl")._anim, ...[...document.querySelectorAll(".thread .owl-av")].slice(-1).map(e => e._anim)].filter(Boolean);
+  clearTimeout(owlTimer);
+  if (on && !reduceMotion) live.forEach(a => a.play());
+  else live.forEach(a => a.pause());
+}
+function owlsNudge(){ owlsMove(true); owlTimer = setTimeout(() => owlsMove(false), 1400); }
+["msg", "msg2"].forEach(id => $(id).addEventListener("input", owlsNudge));
 function goChat(){
   // On the results page the button opens Nesto's chat; on the start page it scrolls up to it.
   if (app.dataset.view === "results"){ toggleDock(true); return; }
@@ -47,7 +59,7 @@ function goChat(){
 $("ctaBtn").onclick = goChat;
 document.querySelector('[data-go="chat"]').onclick = e => { e.preventDefault(); goChat(); };
 document.querySelector("[data-how]").onclick = () => $("howto").showModal();
-function owlAvatars(){ document.querySelectorAll("[data-owl]:not([data-ready])").forEach(el => { el.dataset.ready = 1; play(el, "owl", {speed: .7}); }); }
+function owlAvatars(){ document.querySelectorAll("[data-owl]:not([data-ready])").forEach(el => { el.dataset.ready = 1; play(el, "owl", {still: true, speed: .7}); }); }
 owlAvatars();
 
 /* ================= saved session (SQLite on the server) ================= */
@@ -76,8 +88,8 @@ function say(box, role, text){
 function typing(box){
   const row = say(box, "a typing", "");
   row.querySelector(".msg").innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
-  if (box === thread && heroOwl) heroOwl.setSpeed(2);
-  return {remove(){ row.remove(); if (heroOwl) heroOwl.setSpeed(1); }};
+  owlsMove(true);
+  return {remove(){ row.remove(); owlsMove(false); }};
 }
 function renderNeed(){ $("need").innerHTML = NEED.map(([k, l]) => `<span class="${intake.known[k] != null ? "ok" : ""}">${l}</span>`).join(""); }
 function greet(){
@@ -162,7 +174,7 @@ function copyLink(url, btn){
 api("/api/areas").then(list => {
   $("areaGrid").innerHTML = list.map(a => `
     <button class="area" type="button" data-name="${esc(a.name)}">
-      <img src="${esc(a.image)}" alt="${esc(a.name)}" loading="lazy">
+      <img src="${esc(a.image)}" alt="${esc(a.name)}" loading="lazy" onload="this.parentNode.classList.add('ok')">
       <span class="area-txt"><b>${esc(a.name)}</b><span>${esc(a.blurb)}</span>
         <small>${a.stays.toLocaleString("en-US")} stays nearby${a.typical ? ` · typically ${fmt(a.typical)} a night` : ""}</small></span>
     </button>`).join("");
@@ -211,6 +223,54 @@ function streetViewSrc(lat, lng){
     ? `https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(GOOGLE_KEY)}&location=${lat},${lng}&radius=150&fov=90`
     : `https://maps.google.com/maps?q=&layer=c&cbll=${lat},${lng}&cbp=11,0,0,0,0&output=svembed`;
 }
+/* Photo viewer: the whole photo fits; zoom with the wheel, pinch, double-click or the buttons, drag to look around. */
+function zoomable(box, img, onSwipe){
+  let z = 1, tx = 0, ty = 0, swipe = null;
+  const pointers = new Map();
+  let pinch = null, drag = null;
+  const apply = () => {
+    const w = box.clientWidth, h = box.clientHeight;
+    tx = Math.min(0, Math.max(w - w * z, tx)); ty = Math.min(0, Math.max(h - h * z, ty));
+    img.style.transform = z === 1 ? "" : `translate(${tx}px, ${ty}px) scale(${z})`;
+    box.classList.toggle("zoomed", z > 1);
+  };
+  const zoomAt = (nz, cx, cy) => {
+    nz = Math.min(5, Math.max(1, nz));
+    tx = cx - (cx - tx) * (nz / z); ty = cy - (cy - ty) * (nz / z); z = nz; apply();
+  };
+  const rel = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  box.addEventListener("wheel", e => { e.preventDefault(); const [x, y] = rel(e); zoomAt(z * Math.exp(-e.deltaY * 0.0022), x, y); }, {passive: false});
+  box.addEventListener("dblclick", e => { if (e.target.closest("button")) return; const [x, y] = rel(e); zoomAt(z > 1 ? 1 : 2.5, x, y); });
+  box.addEventListener("pointerdown", e => {
+    if (e.target.closest("button")) return;
+    pointers.set(e.pointerId, rel(e)); box.setPointerCapture(e.pointerId);
+    if (pointers.size === 2){ const [a, b] = [...pointers.values()]; pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), z}; drag = null; }
+    else if (z > 1) drag = {x: rel(e)[0] - tx, y: rel(e)[1] - ty};
+    else swipe = rel(e)[0];
+  });
+  box.addEventListener("pointermove", e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, rel(e));
+    if (pinch && pointers.size === 2){
+      const [a, b] = [...pointers.values()];
+      zoomAt(pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    } else if (drag){ const [x, y] = rel(e); tx = x - drag.x; ty = y - drag.y; apply(); }
+  });
+  const up = e => {
+    if (swipe != null && z === 1 && onSwipe){ const dx = rel(e)[0] - swipe; if (Math.abs(dx) > 50) onSwipe(dx < 0 ? 1 : -1); }
+    swipe = null;
+    pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) drag = null; };
+  box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up);
+  box.querySelector(".zoom-ctl").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const cx = box.clientWidth / 2, cy = box.clientHeight / 2;
+    if (b.dataset.z === "in") zoomAt(z * 1.5, cx, cy);
+    else if (b.dataset.z === "out") zoomAt(z / 1.5, cx, cy);
+    else { z = 1; tx = ty = 0; apply(); }
+  });
+  return {reset(){ z = 1; tx = ty = 0; apply(); }};
+}
+
 /* Street View inside a pane, with a loading animation until Google's viewer has loaded. */
 function svInto(pane, lat, lng, note){
   pane.innerHTML = "";
@@ -250,7 +310,8 @@ function viewButtons(lat, lng, title){
 }
 
 function initMap(){
-  map = L.map("map", {zoomControl: false, preferCanvas: true, maxZoom: 20}).setView([P.lat, P.lng], 14);
+  map = L.map("map", {zoomControl: false, preferCanvas: true, maxZoom: 20, zoomSnap: .25, zoomDelta: .5,
+    wheelPxPerZoomLevel: 140, wheelDebounceTime: 60}).setView([P.lat, P.lng], 15);
   L.control.zoom({position: "topright"}).addTo(map);
   setBase("map");
   dots = L.layerGroup();
@@ -363,6 +424,7 @@ async function search(){
   syncChips();
   pin.setLatLng([P.lat, P.lng]); ring.setLatLng([P.lat, P.lng]); ring.setRadius(Math.min(2000, (P.max_km || 8) * 1000));
   $("resTitle").textContent = "Finding stays…";
+  skeletonResults();
   try {
     const r = await api("/api/search", {lat: P.lat, lng: P.lng, budget: P.budget, guests: P.guests, nights: P.nights,
       room: P.room, min_rating: P.min_rating, max_km: P.max_km || 8, limit: 12});
@@ -380,6 +442,15 @@ async function search(){
   }
 }
 
+/* Placeholder cards with a sliding shimmer, shaped like the real ones. */
+function skeletonResults(){
+  const line = w => `<i class="sk" style="width:${w}%"></i>`;
+  $("picks").innerHTML = Array.from({length: TOP}, () => `<article class="pick sk-card"><div class="ph sk"></div>
+    <div class="cb">${line(70)}${line(90)}${line(80)}${line(55)}${line(40)}</div></article>`).join("");
+  $("cards").innerHTML = Array.from({length: 6}, () => `<article class="card sk-card"><div class="ph sk"></div>
+    <div class="cb">${line(80)}${line(60)}${line(45)}</div></article>`).join("");
+  $("moreTitle").hidden = false;
+}
 function renderHeader(){
   $("resTitle").textContent = results.length ? `Best stays near ${P.place}` : `Nothing fits near ${P.place}`;
   $("resSub").textContent = results.length
@@ -393,11 +464,11 @@ const srcset = (p, widths) => widths.map(w => `${CDN(p, w)} ${w}w`).join(", ");
 window.imgFallback = img => {
   const fb = img.dataset.fb;
   img.removeAttribute("srcset");
-  if (fb && !img.dataset.tried){ img.dataset.tried = 1; img.src = fb; } else img.remove();
+  if (fb && !img.dataset.tried){ img.dataset.tried = 1; img.src = fb; } else { img.parentNode?.classList.add("ok"); img.remove(); }
 };
 const photo = (x, big) => x.photo_path
-  ? `<img src="${esc(CDN(x.photo_path, 720))}" srcset="${esc(srcset(x.photo_path, [480, 720, 1080]))}" sizes="${big ? "320px" : "280px"}" alt="" loading="${big ? "eager" : "lazy"}" decoding="async" data-fb="${esc(big ? x.photo_large : x.photo)}" onerror="imgFallback(this)">`
-  : x.photo ? `<img src="${esc(big ? x.photo_large : x.photo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
+  ? `<img src="${esc(CDN(x.photo_path, 720))}" srcset="${esc(srcset(x.photo_path, [480, 720, 1080]))}" sizes="${big ? "320px" : "280px"}" alt="" loading="${big ? "eager" : "lazy"}" decoding="async" data-fb="${esc(big ? x.photo_large : x.photo)}" onload="this.parentNode.classList.add('ok')" onerror="imgFallback(this)">`
+  : x.photo ? `<img src="${esc(big ? x.photo_large : x.photo)}" alt="" loading="lazy" onload="this.parentNode.classList.add('ok')" onerror="this.parentNode.classList.add('ok');this.remove()">` : "";
 const stars = x => `<span class="star">★ ${x.rating?.toFixed(2) ?? "–"} <small>(${x.reviews})</small></span>`;
 const kind = x => `${esc(x.room)}${x.bedrooms ? " · " + x.bedrooms + (x.bedrooms > 1 ? " bedrooms" : " bedroom") : ""}`;
 const station = x => x.station ? `<div class="nm">${x.station.type === "Ferry" ? "Ferry pier" : esc(x.station.type)} · ${esc(x.station.name)} · ${x.station.distance_m} m</div>` : "";
@@ -416,7 +487,7 @@ function renderPicks(){
   const top = results.slice(0, TOP);
   $("picks").innerHTML = top.length ? top.map((x, k) => `
     <article class="pick" data-k="${k}" tabindex="0">
-      <div class="ph">${photo(x, true)}<span class="rank">${x.rank}</span><span class="match">Match ${x.match}</span><span class="badge">${k === 0 ? "Best match" : "Highly suggested"}</span></div>
+      <div class="ph${x.photo_path || x.photo ? "" : " ok"}">${photo(x, true)}<span class="rank">${x.rank}</span><span class="match">Match ${x.match}</span><span class="badge">${k === 0 ? "Best match" : "Highly suggested"}</span></div>
       <div class="cb">
         <div class="l1"><span>${kind(x)}</span>${stars(x)}</div>
         <div class="nm">${esc(x.name)} · ${esc(x.neighbourhood)}</div>
@@ -434,7 +505,7 @@ function renderCards(){
     const k = j + TOP;
     const d = x.distance_m < 2500 ? `<em>${dist(x.distance_m)}</em> · ${x.walk_min} min walk` : `<em>${dist(x.distance_m)}</em> from your pin`;
     return `<article class="card" data-k="${k}" tabindex="0">
-      <div class="ph">${photo(x)}<span class="rank">${x.rank}</span><span class="match">Match ${x.match}</span><span class="tag">${esc(x.neighbourhood)}</span></div>
+      <div class="ph${x.photo_path || x.photo ? "" : " ok"}">${photo(x)}<span class="rank">${x.rank}</span><span class="match">Match ${x.match}</span><span class="tag">${esc(x.neighbourhood)}</span></div>
       <div class="cb">
         <div class="l1"><span>${kind(x)}</span>${stars(x)}</div>
         <div class="nm">${esc(x.name)}</div>
@@ -454,16 +525,21 @@ for (const id of ["picks", "cards"]){
   box.addEventListener("keydown", e => { if (e.key === "Enter"){ const c = e.target.closest("[data-k]"); if (c) openDetail(+c.dataset.k); }});
 }
 
-let pillMarkers = [];
+let pillMarkers = [], framed = false;
 function renderPills(){
   pills.clearLayers();
   pillMarkers = results.map((x, k) => L.marker([x.lat, x.lng], {
     icon: L.divIcon({className: "pill-wrap", iconSize: [0, 0], html: `<span class="pill${k < TOP ? " top" : ""}">${x.rank} · ${fmtK(x.price)}</span>`}),
     zIndexOffset: k < TOP ? 500 : 0
   }).on("click", () => openDetail(k)).on("mouseover", () => setHot(k)).on("mouseout", () => setHot(-1)).addTo(pills));
-  const pts = [[P.lat, P.lng], ...results.slice(0, 6).map(x => [x.lat, x.lng])];
-  if (results.length) map.fitBounds(pts, {padding: [70, 70], maxZoom: 15});
-  else map.setView([P.lat, P.lng], 14);
+  // Frame your pin and the top picks; glide there instead of jumping.
+  const pts = [[P.lat, P.lng], ...results.slice(0, TOP).map(x => [x.lat, x.lng])];
+  const bounds = L.latLngBounds(pts);
+  const opts = {padding: [80, 80], maxZoom: 16};
+  if (!framed){ framed = true; results.length ? map.fitBounds(bounds, opts) : map.setView([P.lat, P.lng], 15); return; }
+  if (map.getBounds().pad(-0.08).contains(bounds)) return;   // already in view: don't move
+  if (results.length) map.flyToBounds(bounds, {...opts, duration: .9, easeLinearity: .2});
+  else map.flyTo([P.lat, P.lng], 15, {duration: .9});
 }
 function setHot(k){
   if (k === hot) return;
@@ -604,8 +680,9 @@ function renderListing(dlg, x, d){
         <button data-tab="sat" role="tab">Satellite</button>
       </div>
       <div class="pane" data-pane="photos">
-        <div class="gal-main" id="galMain"><img id="galImg" alt="" sizes="${GAL_SIZES}"><button class="gal-nav prev" aria-label="Previous photo">‹</button><button class="gal-nav next" aria-label="Next photo">›</button><span class="gal-count" id="galCount"></span></div>
-        <div class="gal-thumbs" id="galThumbs">${thumbs.map((t, i) => `<button data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'"></button>`).join("")}</div>
+        <div class="gal-main" id="galMain"><img id="galImg" alt="" sizes="${GAL_SIZES}"><button class="gal-nav prev" aria-label="Previous photo">‹</button><button class="gal-nav next" aria-label="Next photo">›</button><span class="gal-count" id="galCount"></span>
+          <div class="zoom-ctl"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="fit" aria-label="Fit photo">Fit</button></div></div>
+        <div class="gal-thumbs" id="galThumbs">${thumbs.map((t, i) => `<button data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy" decoding="async" onload="this.parentNode.classList.add('ok')" onerror="this.style.visibility='hidden'"></button>`).join("")}</div>
       </div>
       <div class="pane" data-pane="sv" hidden></div>
       <div class="pane" data-pane="sat" hidden><div class="sat-map" id="satMap"></div></div>
@@ -650,9 +727,11 @@ function renderListing(dlg, x, d){
     if (ph && ph.fb && !img.dataset.tried){ img.dataset.tried = 1; img.removeAttribute("srcset"); img.src = ph.fb; }
     else if (galWait){ galWait.remove(); galWait = null; }
   };
+  const zoom = zoomable($("galMain"), img, d => show(i + d));
   const show = n => {
     if (!photos.length) return;
     i = (n + photos.length) % photos.length;
+    zoom.reset();
     const ph = photos[i];
     img.classList.remove("in"); delete img.dataset.tried;
     if (!galWait) galWait = loader($("galMain"), "Loading photo…", true);
@@ -713,6 +792,10 @@ function toggleDock(open){
 }
 $("fab").onclick = () => toggleDock(dock.hidden);
 $("dockClose").onclick = () => toggleDock(false);
+document.addEventListener("pointerdown", e => {
+  if (dock.hidden || dock.contains(e.target) || $("fab").contains(e.target)) return;
+  toggleDock(false);
+});
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !dock.hidden) toggleDock(false); });
 $("examples2").addEventListener("click", e => { const b = e.target.closest("button"); if (b){ $("msg2").value = b.textContent; $("composer2").requestSubmit(); }});
 

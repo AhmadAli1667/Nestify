@@ -514,3 +514,58 @@ body.im-on{overflow:hidden}
 .pill.hot{background:#E03131;border-color:#E03131;color:#fff}
 
 .lst-side .subs{grid-template-columns:1fr}
+
+/* ---------- photo viewer: whole photo always visible, zoom + pan inside the box ---------- */
+.lst-grid .gal-main{position:relative;display:block;touch-action:none;user-select:none}
+.lst-grid .gal-main #galImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;cursor:zoom-in;will-change:transform}
+.lst-grid .gal-main.zoomed #galImg{cursor:grab}
+.lst-grid .gal-main.zoomed:active #galImg{cursor:grabbing}
+.lst-grid .gal-main > img:not(#galImg){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.gal-main .gal-nav,.gal-main .gal-count,.zoom-ctl{z-index:6}
+.zoom-ctl{position:absolute;left:14px;bottom:12px;display:flex;gap:4px;background:rgba(0,0,0,.55);border-radius:999px;padding:4px}
+.zoom-ctl button{min-width:32px;height:32px;border:0;border-radius:999px;background:transparent;color:#fff;font:700 16px/1 var(--font);cursor:pointer;padding:0 10px}
+.zoom-ctl button[data-z="fit"]{font-size:12px}
+.zoom-ctl button:hover{background:rgba(255,255,255,.18)}
+
+/* ---------- smaller photos on the result cards ---------- */
+.pick{grid-template-columns:minmax(150px,240px) 1fr;align-items:start}
+.pick .ph{aspect-ratio:4/3}
+.cards{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+
+/* ---------- sliding shimmer while things load ---------- */
+@keyframes shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
+.sk,.ph,.area,.gal-thumbs button{background-image:linear-gradient(100deg,#f1efec 30%,#faf9f7 50%,#f1efec 70%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+.gal-thumbs button{background-image:linear-gradient(100deg,#222 30%,#333 50%,#222 70%)}
+.sk-card{pointer-events:none;animation:none}
+.sk-card .cb{display:grid;gap:9px;padding-top:6px}
+i.sk{display:block;height:12px;border-radius:6px}
+.area.sk{cursor:default}
+@media (prefers-reduced-motion:reduce){.sk,.ph,.area,.gal-thumbs button{animation:none}}
+
+/* ---------- phones ---------- */
+@media (max-width:900px){
+  header{flex-wrap:wrap;height:auto;padding:10px 14px;gap:8px 10px}
+  header .logo{order:1}
+  .hdr-link{display:inline-flex}
+  #howBtn{display:none}
+  .only-results.hdr-link{order:2;padding:6px 10px;font-size:12.5px;background:var(--soft)}
+  #shareBtn{margin-left:auto}
+  .hdr-mid{order:3;flex-basis:100%}
+  .hsearch{width:100%}
+  .hint{display:none}
+  .right{position:relative;top:auto;height:52vh;min-height:320px}
+  .maptools{left:10px;top:10px}
+  .laypanel,.near{left:10px;top:56px;width:calc(100% - 20px)}
+  .pick{grid-template-columns:120px 1fr;gap:12px;padding:8px}
+  .pick .pitch,.pick .nm + .nm{font-size:12.5px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .dock{left:8px;right:8px;bottom:84px;width:auto;height:min(70vh,560px)}
+  .start{padding:20px 14px}
+  .intro{gap:12px}
+  .intro h1{font-size:24px}
+  .owl-hero{width:76px;height:64px;margin:0}
+  .site-foot .wordmark{font-size:22vw}
+}
+@media (max-width:420px){ .cards{grid-template-columns:1fr} .pick{grid-template-columns:1fr} }
+
+.ph.ok,.area.ok,.gal-thumbs button.ok{animation:none;background-image:none}

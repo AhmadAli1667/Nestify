@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nestify · Stays near where you work in Istanbul</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23EE5A24'/%3E%3Cpath d='M16 6.5c-4.4 0-8 3.4-8 7.7 0 5.6 8 11.3 8 11.3s8-5.7 8-11.3c0-4.3-3.6-7.7-8-7.7z' fill='%23fff'/%3E%3Cpath d='M12 15.2l4-3.3 4 3.3v3.8h-2.6v-2.4h-2.8v2.4H12z' fill='%23EE5A24'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="512x512" href="/static/icon.png">
+<link rel="apple-touch-icon" href="/static/icon.png">
+<meta name="theme-color" content="#EE5A24">
+<link rel="preconnect" href="https://wsrv.nl">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -44,7 +49,7 @@
     </div>
     <div class="ask big">
       <div class="ask-head">
-        <span class="who"><span class="owl-av" data-owl></span>Nesto<small>your Nestify owl</small></span><span class="prov" id="prov"></span>
+        <span class="who"><span class="owl-av" data-owl></span>Nesto</span><span class="prov" id="prov"></span>
       </div>
       <div class="need" id="need"></div>
       <div class="thread" id="thread" aria-live="polite"></div>
@@ -59,8 +64,8 @@
       </div>
     </div>
     <section class="areas" aria-labelledby="areasT">
-      <div class="areas-head"><h2 id="areasT">Popular areas for interns</h2><p>Tap one to start your search there.</p></div>
-      <div class="area-grid" id="areaGrid"></div>
+      <div class="areas-head"><h2 id="areasT">Popular neighbourhoods</h2><p>Tap one to start your search there.</p></div>
+      <div class="area-grid" id="areaGrid"><div class="area sk" aria-hidden="true"></div><div class="area sk" aria-hidden="true"></div><div class="area sk" aria-hidden="true"></div><div class="area sk" aria-hidden="true"></div><div class="area sk" aria-hidden="true"></div><div class="area sk" aria-hidden="true"></div></div>
       <p class="credit">Area photos: Wikimedia Commons</p>
     </section>
   </div>
