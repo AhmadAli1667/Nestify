@@ -528,10 +528,13 @@ for (const id of ["picks", "cards"]){
 let pillMarkers = [], framed = false;
 function renderPills(){
   pills.clearLayers();
+  // Plain pins; hovering one (or its card) shows a small preview with the price.
   pillMarkers = results.map((x, k) => L.marker([x.lat, x.lng], {
-    icon: L.divIcon({className: "pill-wrap", iconSize: [0, 0], html: `<span class="pill${k < TOP ? " top" : ""}">${x.rank} · ${fmtK(x.price)}</span>`}),
-    zIndexOffset: k < TOP ? 500 : 0
-  }).on("click", () => openDetail(k)).on("mouseover", () => setHot(k)).on("mouseout", () => setHot(-1)).addTo(pills));
+    icon: L.divIcon({className: "lpin-wrap", iconSize: [22, 30], iconAnchor: [11, 29],
+      html: `<svg class="lpin${k < TOP ? " top" : ""}" viewBox="0 0 22 30"><path d="M11 29S1 18 1 11a10 10 0 0 1 20 0c0 7-10 18-10 18z"/><circle cx="11" cy="11" r="3.6" fill="#fff"/></svg>`}),
+    zIndexOffset: k < TOP ? 500 : 0, riseOnHover: true
+  }).bindTooltip(() => previewHTML(x), {direction: "top", offset: [0, -30], className: "lprev", opacity: 1})
+    .on("click", () => openDetail(k)).on("mouseover", () => setHot(k)).on("mouseout", () => setHot(-1)).addTo(pills));
   // Frame your pin and the top picks; glide there instead of jumping.
   const pts = [[P.lat, P.lng], ...results.slice(0, TOP).map(x => [x.lat, x.lng])];
   const bounds = L.latLngBounds(pts);
@@ -547,9 +550,16 @@ function setHot(k){
   if (k >= 0) prefetch(results[k]);
   document.querySelectorAll("[data-k]").forEach(c => c.classList.toggle("hot", +c.dataset.k === k));
   pillMarkers.forEach((m, i) => {
-    m.getElement()?.querySelector(".pill")?.classList.toggle("hot", i === k);
+    m.getElement()?.querySelector(".lpin")?.classList.toggle("hot", i === k);
     m.setZIndexOffset(i === k ? 1500 : i < TOP ? 500 : 0);
+    if (i === k) m.openTooltip(); else m.closeTooltip();
   });
+}
+function previewHTML(x){
+  const img = x.photo_path ? `<img src="${esc(CDN(x.photo_path, 480))}" alt="">` : x.photo ? `<img src="${esc(x.photo)}" alt="">` : "";
+  return `<div class="pv">${img ? `<div class="pv-ph">${img}</div>` : ""}<div class="pv-b">
+    <div class="pv-l1"><b>${fmt(x.price)}</b><span>night</span>${x.rating != null ? `<em>★ ${x.rating.toFixed(2)}</em>` : ""}</div>
+    <div class="pv-nm">${esc(x.name)}</div><div class="pv-sub">${esc(x.room)} · ${dist(x.distance_m)} away</div></div></div>`;
 }
 
 function renderArea(a){
