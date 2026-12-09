@@ -80,6 +80,9 @@ async def gallery(listing_id: str, cover_url: str | None) -> list[str]:
     except httpx.HTTPError as e:
         log.warning("gallery for %s failed: %r", listing_id, e)
         return paths  # don't cache a failure; try again next time
+    if len(paths) <= 1:
+        log.warning("gallery for %s: no photos on the page (blocked?), not caching", listing_id)
+        return paths  # try again next time instead of keeping a one-photo gallery
     db().execute("INSERT OR REPLACE INTO gallery VALUES (?, ?, ?)", (listing_id, json.dumps(paths), int(time.time())))
     db().commit()
     return paths

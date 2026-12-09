@@ -538,7 +538,7 @@ function renderPills(){
   // Frame your pin and the top picks; glide there instead of jumping.
   const pts = [[P.lat, P.lng], ...results.slice(0, TOP).map(x => [x.lat, x.lng])];
   const bounds = L.latLngBounds(pts);
-  const opts = {padding: [80, 80], maxZoom: 16};
+  const opts = {padding: [80, 80], maxZoom: 15};
   if (!framed){ framed = true; results.length ? map.fitBounds(bounds, opts) : map.setView([P.lat, P.lng], 15); return; }
   if (map.getBounds().pad(-0.08).contains(bounds)) return;   // already in view: don't move
   if (results.length) map.flyToBounds(bounds, {...opts, duration: .9, easeLinearity: .2});
