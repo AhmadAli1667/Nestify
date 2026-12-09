@@ -512,3 +512,5 @@ body.im-on{overflow:hidden}
 /* map markers in red */
 .pill.top{border:2px solid #E03131}
 .pill.hot{background:#E03131;border-color:#E03131;color:#fff}
+
+.lst-side .subs{grid-template-columns:1fr}

@@ -184,7 +184,8 @@ const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const MAP_RED = "#E03131";  // pins and rings on the map
 const OSM_ATTR = "&copy; OpenStreetMap contributors";
 const BASES = {
-  map: {label: "Map", layers: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxNativeZoom: 19, maxZoom: 20, attribution: OSM_ATTR})]},
+  // Esri's street map: served from a fast CDN, so the map appears right away.
+  map: {label: "Map", layers: () => [L.tileLayer(ESRI + "World_Street_Map/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom: 19, maxZoom: 20, attribution: "&copy; Esri, HERE, Garmin, " + OSM_ATTR})]},
   satellite: {label: "Satellite", layers: () => [
     L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom: 19, maxZoom: 20, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics"}),
     L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxNativeZoom: 19, maxZoom: 20}),
@@ -268,9 +269,14 @@ function initMap(){
     movePin(e.latlng.lat, e.latlng.lng);
     L.popup({offset: [0, -36]}).setLatLng(e.latlng).setContent(viewButtons(e.latlng.lat, e.latlng.lng, "See this area")).openOn(map);
   });
-  api("/api/points").then(pts => {
-    for (const [a, o] of pts) L.circleMarker([a, o], {radius: 1.6, stroke: false, fillColor: "#8a857d", fillOpacity: .7, interactive: false}).addTo(dots);
-  }).catch(() => {});
+  // Every other stay as a dot: only fetched when that layer is switched on.
+  let dotsLoaded = false;
+  dots.on("add", () => {
+    if (dotsLoaded) return; dotsLoaded = true;
+    api("/api/points").then(pts => {
+      for (const [a, o] of pts) L.circleMarker([a, o], {radius: 1.6, stroke: false, fillColor: "#8a857d", fillOpacity: .7, interactive: false}).addTo(dots);
+    }).catch(() => { dotsLoaded = false; });
+  });
 
   // Layers panel: base maps + things to show
   $("layers").addEventListener("click", e => {
@@ -525,7 +531,17 @@ function getDetail(id){
   if (!detailCache.has(id)) detailCache.set(id, api(`/api/listing/${encodeURIComponent(id)}`).catch(e => { detailCache.delete(id); throw e; }));
   return detailCache.get(id);
 }
-const prefetch = x => { if (x) getDetail(x.id).catch(() => {}); };
+const prefetch = x => {
+  if (!x) return;
+  getDetail(x.id).then(d => {
+    // A listing without a cover photo in the dataset gets the first photo from its gallery.
+    if (x.photo_path || !d.photo_paths || !d.photo_paths.length) return;
+    x.photo_path = d.photo_paths[0];
+    const k = results.indexOf(x);
+    const ph = k >= 0 && document.querySelector(`[data-k="${k}"] .ph`);
+    if (ph && !ph.querySelector("img")) ph.insertAdjacentHTML("afterbegin", photo(x, k < TOP));
+  }).catch(() => {});
+};
 
 /* A small "loading" block with Nesto's search animation. */
 function loader(box, text, dark){
