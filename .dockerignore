@@ -1,0 +1,7 @@
+**/__pycache__
+**/*.pyc
+backend/cache
+backend/.env
+ml
+docs
+.git

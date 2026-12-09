@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nestify · Stays near where you work in Istanbul</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="app" id="app" data-view="chat">
+<header>
+  <a class="logo" href="/" aria-label="Nestify home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M16 6.5c-4.4 0-8 3.4-8 7.7 0 5.6 8 11.3 8 11.3s8-5.7 8-11.3c0-4.3-3.6-7.7-8-7.7z" fill="#fff"/><path d="M12 15.2l4-3.3 4 3.3v3.8h-2.6v-2.4h-2.8v2.4H12z" fill="currentColor"/></svg>
+    nestify
+  </a>
+  <div class="hdr-mid">
+    <form class="hsearch" role="search" onsubmit="return false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="hsInput" type="text" autocomplete="off" spellcheck="false" placeholder="Search stays, areas, metro stops or hosts" aria-label="Search Istanbul stays, areas, stops or hosts" role="combobox" aria-expanded="false" aria-controls="hsPanel">
+      <button class="hs-clear" id="hsClear" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="hs-panel" id="hsPanel" role="listbox" hidden></div>
+    </form>
+  </div>
+  <button class="hdr-link only-results" id="shareBtn" type="button">Copy link</button>
+  <button class="hdr-link only-results" id="newSearch" type="button">New search</button>
+  <button class="hdr-link" id="howBtn" type="button">How ranking works</button>
+</header>
+
+<!-- ============ 1. Chat first ============ -->
+<section class="start only-chat" id="start">
+  <div class="start-in">
+    <div class="intro">
+      <div class="owl-hero" id="owlHero" aria-hidden="true"></div>
+      <div>
+        <h1>Find a stay near where you'll be every day</h1>
+        <p>Airbnb stays in Istanbul ranked by how close they are to your office or campus, your budget, and how often guests book them.</p>
+      </div>
+    </div>
+    <div class="ask big">
+      <div class="ask-head">
+        <span class="who"><span class="owl-av" data-owl></span>Nesto<small>your Nestify owl</small></span><span class="prov" id="prov"></span>
+      </div>
+      <div class="need" id="need"></div>
+      <div class="thread" id="thread" aria-live="polite"></div>
+      <form class="composer" id="composer">
+        <input id="msg" autocomplete="off" placeholder="Where will you work or study in Istanbul?" aria-label="Message">
+        <button class="send" id="sendBtn" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="examples" id="examples">
+        <button type="button">Interning in Maslak for 2 months, about $90 a night</button>
+        <button type="button">Studying near Kadıköy, 6 weeks, 2 of us</button>
+        <button type="button">Office in Levent from January</button>
+      </div>
+    </div>
+    <section class="areas" aria-labelledby="areasT">
+      <div class="areas-head"><h2 id="areasT">Popular areas for interns</h2><p>Tap one to start your search there.</p></div>
+      <div class="area-grid" id="areaGrid"></div>
+      <p class="credit">Area photos: Wikimedia Commons</p>
+    </section>
+  </div>
+</section>
+
+<!-- ============ 2. Results ============ -->
+<main class="only-results">
+<section class="left">
+  <div class="res-top">
+    <p class="eyebrow">Your shortlist</p>
+    <h2 id="resTitle">Finding stays…</h2>
+    <p class="sub" id="resSub"></p>
+  </div>
+
+  <div class="opts">
+    <div class="chip place" title="Your pin. Click or drag on the map to move it.">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <b id="placeLbl"></b>
+    </div>
+    <label class="chip"><span class="lab">Up to</span><select id="budget" aria-label="Budget per night"></select></label>
+    <label class="chip"><select id="nights" aria-label="Stay length"></select></label>
+    <label class="chip"><select id="guests" aria-label="Guests"></select></label>
+    <label class="chip"><select id="room" aria-label="Place type"><option value="any">Any place</option><option value="entire">Entire place</option><option value="private">Private room</option></select></label>
+    <label class="chip"><span class="lab">Within</span><select id="maxkm" aria-label="Distance"><option value="1">1 km</option><option value="2">2 km</option><option value="4">4 km</option><option value="8">8 km</option><option value="15">15 km</option></select></label>
+    <label class="chip toggle" id="rateChip"><input type="checkbox" id="rated">4.7+ rated</label>
+  </div>
+
+  <h3 class="sec">Highly suggested for you</h3>
+  <div class="picks" id="picks"></div>
+
+  <h3 class="sec" id="moreTitle">More good options</h3>
+  <div class="cards" id="cards"></div>
+
+  <div class="foot">
+    <p>Listings, prices, ratings and photos: Inside Airbnb, Istanbul snapshot of 25 Sep 2026. Stations and nearby places: © OpenStreetMap contributors.</p>
+    <p>Prices are per night in Turkish lira. Totals multiply the nightly price; real monthly discounts may be lower.</p>
+  </div>
+</section>
+
+<section class="right">
+  <div id="map" aria-label="Map. Click to move your pin."></div>
+  <div class="hint">Click anywhere to move your <b>pin</b> and see the area</div>
+  <div class="maptools">
+    <button class="tool" id="layToggle" type="button" aria-expanded="false" aria-controls="layPanel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Layers</button>
+    <button class="tool on" id="nearToggle" type="button">Area info</button>
+  </div>
+  <div class="laypanel" id="layPanel" hidden>
+    <h4>Map type</h4>
+    <div class="lays" id="layers">
+      <button class="lay-btn on" data-base="map" type="button"><span class="th th-map"></span>Map</button>
+      <button class="lay-btn" data-base="satellite" type="button"><span class="th th-sat"></span>Satellite</button>
+      <button class="lay-btn" data-base="terrain" type="button"><span class="th th-ter"></span>Terrain</button>
+      <button class="lay-btn" data-base="light" type="button"><span class="th th-light"></span>Light</button>
+    </div>
+    <h4>Show on map</h4>
+    <label class="tg"><input type="checkbox" id="fStations" checked>Metro, tram &amp; ferry stops</label>
+    <label class="tg"><input type="checkbox" id="fPlaces" checked>Groceries, cafés, pharmacies</label>
+    <label class="tg"><input type="checkbox" id="fStays">All other stays</label>
+    <label class="tg"><input type="checkbox" id="fRing" checked>2 km circle</label>
+  </div>
+  <div class="near" id="near"></div>
+</section>
+</main>
+
+<!-- ============ bottom of every page ============ -->
+<section class="cta-band">
+  <div class="cta-owl" id="ctaOwl" aria-hidden="true"></div>
+  <h2>Ready to find your nest?</h2>
+  <p>Tell Nesto where you'll be every day. Your shortlist is one short chat away.</p>
+  <button class="btn main" type="button" id="ctaBtn">Chat with Nesto</button>
+</section>
+<footer class="site-foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <a class="logo" href="/" aria-label="Nestify home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M16 6.5c-4.4 0-8 3.4-8 7.7 0 5.6 8 11.3 8 11.3s8-5.7 8-11.3c0-4.3-3.6-7.7-8-7.7z" fill="#fff"/><path d="M12 15.2l4-3.3 4 3.3v3.8h-2.6v-2.4h-2.8v2.4H12z" fill="currentColor"/></svg>
+        nestify
+      </a>
+      <p>Stays close to where you'll be every day. Built for interns and exchange students in Istanbul.</p>
+    </div>
+    <div class="foot-cols">
+      <div><h4>Product</h4><a href="#" data-go="chat">Start a search</a><button type="button" class="flink" data-how>How ranking works</button></div>
+      <div><h4>Data</h4><a href="https://insideairbnb.com" target="_blank" rel="noopener">Inside Airbnb</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a><a href="https://lottiefiles.com" target="_blank" rel="noopener">LottieFiles</a></div>
+      <div><h4>Team</h4><span>Ahmad Ali</span><span>Danyal Asfar</span></div>
+    </div>
+  </div>
+  <div class="foot-base"><span>Semester AI project · Istanbul listings from Sep 2026</span><span>Not affiliated with Airbnb</span></div>
+  <div class="wordmark" aria-hidden="true">nestify</div>
+</footer>
+
+<!-- floating chat on the results page -->
+<button class="fab only-results" id="fab" type="button" aria-label="Chat to change your search" aria-expanded="false">
+  <span class="fab-owl" id="fabOwl"></span>
+  <span class="dot" id="fabDot" hidden></span>
+</button>
+<div class="dock only-results" id="dock" hidden role="dialog" aria-label="Change your search">
+  <div class="ask-head">
+    <span class="who"><span class="owl-av" data-owl></span>Nesto<small>change your search</small></span><span class="prov" id="prov2"></span>
+    <button class="x" id="dockClose" type="button" aria-label="Close chat">✕</button>
+  </div>
+  <div class="thread" id="thread2" aria-live="polite"></div>
+  <div class="examples small" id="examples2">
+    <button type="button">Cheaper</button>
+    <button type="button">Closer to the office</button>
+    <button type="button">Only 4.7+ rated</button>
+    <button type="button">2 of us, 3 months</button>
+  </div>
+  <form class="composer" id="composer2">
+    <input id="msg2" autocomplete="off" placeholder="e.g. cheaper, or move me to Beşiktaş" aria-label="Message">
+    <button class="send" id="sendBtn2" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+</div>
+</div>
+
+<dialog class="lst" id="detail" aria-label="Listing details"></dialog>
+<dialog class="detail" id="howto" aria-labelledby="howT">
+  <button class="x-close" type="button" aria-label="Close" onclick="this.closest('dialog').close()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="in">
+    <h3 id="howT">How Nestify ranks places</h3>
+    <p>Every listing near your pin that fits your budget, guests, stay length and place type gets a match score out of 100:</p>
+    <p><b>55%</b> closeness to your pin, <b>15%</b> how far under budget it is, <b>30%</b> booking score.</p>
+    <p>The booking score comes from our trained model (gradient-boosted trees, AUC 0.878 on held-out listings). It estimates how likely a place is to be one of Istanbul's most-booked listings, from its price, ratings, size, amenities and location. Minimum-stay rules are ignored, so long stays aren't penalised.</p>
+  </div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/lottie-web@5.12.2/build/player/lottie_light.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

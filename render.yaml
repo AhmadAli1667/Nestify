@@ -1,0 +1,25 @@
+# Render Blueprint: one free web service that serves the API and the website.
+# Deploy: https://render.com/deploy?repo=https://github.com/AhmadAli1667/Nestify
+services:
+  - type: web
+    name: nestify
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: NESTIFY_LLM_ORDER
+        value: claude,groq
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
