@@ -586,3 +586,9 @@ i.sk{display:block;height:12px;border-radius:6px}
 .pv-l1 em{margin-left:auto;font-style:normal;font-weight:700;color:var(--ink)}
 .pv-nm{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pv-sub{font-size:11.5px;color:var(--ink-3)}
+
+/* the "Ready to find your nest?" band belongs to the home page only */
+.app[data-view="results"] .cta-band{display:none}
+/* press-and-hold feedback on the map */
+.hold-ring{animation:holdgrow .65s ease-out forwards;transform-box:fill-box;transform-origin:center}
+@keyframes holdgrow{from{transform:scale(1);opacity:.4}to{transform:scale(3.2);opacity:1}}

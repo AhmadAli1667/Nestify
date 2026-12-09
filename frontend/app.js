@@ -324,12 +324,25 @@ function initMap(){
   }).addTo(map);
   pills = L.layerGroup().addTo(map);
   poiLayer = L.layerGroup().addTo(map);
-  pin.on("dragend", () => { const ll = pin.getLatLng(); movePin(ll.lat, ll.lng); });
-  pin.on("click", () => { const ll = pin.getLatLng(); L.popup({offset: [0, -36]}).setLatLng(ll).setContent(viewButtons(ll.lat, ll.lng, "Around your pin")).openOn(map); });
-  map.on("click", e => {
-    movePin(e.latlng.lat, e.latlng.lng);
-    L.popup({offset: [0, -36]}).setLatLng(e.latlng).setContent(viewButtons(e.latlng.lat, e.latlng.lng, "See this area")).openOn(map);
+  // The pin moves only by dragging it, or by pressing and holding a spot on the map.
+  // Clicks and double-clicks just pan and zoom, as on any map.
+  const pinPopup = (lat, lng, title) => L.popup({offset: [0, -36]}).setLatLng([lat, lng]).setContent(viewButtons(lat, lng, title)).openOn(map);
+  const placePin = (lat, lng) => { map.closePopup(); movePin(lat, lng); pinPopup(lat, lng, "Around your new pin"); };
+  pin.on("dragstart", () => map.closePopup());
+  pin.on("dragend", () => { const ll = pin.getLatLng(); placePin(ll.lat, ll.lng); });
+  pin.on("click", () => { const ll = pin.getLatLng(); pinPopup(ll.lat, ll.lng, "Around your pin"); });
+  let hold = null; const holdSvg = L.svg();
+  const cancelHold = () => { if (hold){ clearTimeout(hold.t); hold.ring?.remove(); hold = null; } };
+  map.on("mousedown", e => {
+    if (e.originalEvent.button !== 0) return;
+    cancelHold();
+    const ring = L.circleMarker(e.latlng, {radius: 6, color: MAP_RED, weight: 2, fillOpacity: .15, interactive: false, className: "hold-ring", renderer: holdSvg}).addTo(map);
+    hold = {pt: e.containerPoint, ring, t: setTimeout(() => { const ll = e.latlng; cancelHold(); placePin(ll.lat, ll.lng); }, 650)};
   });
+  map.on("mousemove", e => { if (hold && hold.pt.distanceTo(e.containerPoint) > 6) cancelHold(); });
+  map.on("mouseup dragstart zoomstart movestart", cancelHold);
+  // Touch screens: Leaflet turns a long press into "contextmenu".
+  map.on("contextmenu", e => { cancelHold(); if (L.Browser.touch) placePin(e.latlng.lat, e.latlng.lng); });
   // Every other stay as a dot: only fetched when that layer is switched on.
   let dotsLoaded = false;
   dots.on("add", () => {
