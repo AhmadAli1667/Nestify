@@ -239,7 +239,7 @@ function zoomable(box, img, onSwipe){
     tx = cx - (cx - tx) * (nz / z); ty = cy - (cy - ty) * (nz / z); z = nz; apply();
   };
   const rel = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  box.addEventListener("wheel", e => { e.preventDefault(); const [x, y] = rel(e); zoomAt(z * Math.exp(-e.deltaY * 0.0022), x, y); }, {passive: false});
+  box.addEventListener("wheel", e => { e.preventDefault(); const [x, y] = rel(e); zoomAt(z * Math.exp(-e.deltaY * 0.0011), x, y); }, {passive: false});
   box.addEventListener("dblclick", e => { if (e.target.closest("button")) return; const [x, y] = rel(e); zoomAt(z > 1 ? 1 : 2.5, x, y); });
   box.addEventListener("pointerdown", e => {
     if (e.target.closest("button")) return;
