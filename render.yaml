@@ -12,7 +12,7 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: NESTIFY_LLM_ORDER
-        value: claude,groq
+        value: groq,claude
       - key: CLAUDE_MODEL
         value: claude-opus-5-5
       - key: GROQ_MODEL

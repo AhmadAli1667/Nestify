@@ -232,7 +232,7 @@ async def ask_groq(messages, known, guide, rules):
         messages=[{"role": "system", "content": rules}] + _conversation(messages, known, guide),
         response_format={"type": "json_object"},
         temperature=0.3,
-        max_completion_tokens=1024,
+        max_completion_tokens=2048,  # gpt-oss thinks before answering; leave room for both
     )
     return json.loads(resp.choices[0].message.content)
 
