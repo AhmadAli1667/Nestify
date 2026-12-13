@@ -48,7 +48,8 @@ How to talk:
 - If they say "no", "skip", "I don't know" or dodge a question you asked, don't push: assume a sensible value for that thing, say what you assumed in a few words, and keep going. If they ask to see results now, fill in everything still missing with sensible values.
 - Don't fill in something you haven't asked about yet: ask about it first (with options or a suggestion), so they get a say. The budget especially: always mention the typical price range and suggest a number before using one.
 - If the place is outside Istanbul, kindly say Nestify only covers Istanbul for now and ask where in Istanbul they'll be.
-- Never invent specific listings or prices beyond the price guide.
+- Never invent specific listings or prices beyond the price guide. Never mention coordinates, "params" or other internals.
+- For the budget, put a number in params only when they gave one, agreed to your suggestion, or said they don't know or won't say; until then, suggest one and ask.
 - When all five are known, confirm them in one friendly sentence.
 
 Reply with only a JSON object:
@@ -264,7 +265,7 @@ async def ask_models(messages, known, guide, rules):
 
 # ---------------- rule-based dialogue manager ----------------
 
-WORDN = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "couple of": 2, "few": 3}
+WORDN = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "couple of": 2, "couple": 2, "few": 3}
 YES = r"\b(yes|yeah|yep|ok|okay|sure|fine|sounds good|go ahead|that works|perfect|great|do it|alright|deal)\b"
 UNSURE = (r"\b(dont know|don't know|do not know|not sure|no idea|idk|unsure|no clue|flexible|you (decide|choose|pick)|"
           r"suggest|recommend|what do you think|how much|typical|average|whatever|depends)\b")
@@ -341,7 +342,7 @@ def parse_rules(text: str) -> dict:
         p["guests"] = int(g.group(1)) if g.group(1).isdigit() else WORDN[g.group(1)]
     elif re.search(r"\b(alone|just me|only me|solo|myself|by myself|me only|single|just myself)\b", t):
         p["guests"] = 1
-    elif re.search(r"\b(with|and) (my|a|her|his) (friend|partner|wife|husband|colleague|sister|brother|girlfriend|boyfriend|gf|bf|roommate|flatmate|mom|mum|dad|cousin)\b|\b(me and|my) (gf|bf|partner|wife|husband)\b|\bcouple\b", t):
+    elif re.search(r"\b(with|and) (my|a|her|his) (friend|partner|wife|husband|colleague|sister|brother|girlfriend|boyfriend|gf|bf|roommate|flatmate|mom|mum|dad|cousin)\b|\b(me and|my) (gf|bf|partner|wife|husband)\b|\b(a|we'?re a|as a) couple\b(?! (of )?(day|night|week|month))", t):
         p["guests"] = 2
 
     if is_question(t) and re.search(r"differen|between|\bvs\b|compare|which is|what is a", t):
@@ -368,7 +369,8 @@ def unit_of(word: str) -> int | None:
 
 
 def parse_duration(t: str) -> int | None:
-    for m in re.finditer(r"(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|couple of|few)\s*-?\s*([a-z]{2,9})", t):
+    t = re.sub(r"\b(a )?couple( of)?\b", "2", re.sub(r"\ba few\b", "3", t))   # "a couple of months", "a few weeks"
+    for m in re.finditer(r"(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|couple(?: of)?|few)\s*-?\s*([a-z]{2,9})", t):
         days = unit_of(m.group(2))
         if not days:
             continue
@@ -631,8 +633,10 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
                 if m["role"] == "user":
                     said.update(parse_rules(m["content"]))
             answer_to_pending(state["_pending"], last_user, state, said)
+            spoke_budget = bool(re.search(YES + "|" + UNSURE + "|" + NO + "|" + CHEAP, norm(last_user)))
             for k in ("guests", "room", "budget"):
-                if new.get(k) is not None and state.get(k) is None and k not in said and hist[k] == 0 and not now:
+                if (new.get(k) is not None and state.get(k) is None and k not in said and not now
+                        and (hist[k] == 0 or (k == "budget" and not spoke_budget))):
                     new[k] = None
                     dropped.append(k)
     else:
@@ -670,7 +674,8 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
     assumed, assumed_keys = [], []
     if not refine and todo:
         asked0 = state["_asked"]
-        give_up = lambda k: k in todo and (now or max(asked0.get(k, 0), hist[k]) >= 2)  # noqa: E731
+        # The model asks two things per message, so its mentions count a bit less than our own asks.
+        give_up = lambda k: k in todo and (now or asked0.get(k, 0) >= 2 or hist[k] >= 3)  # noqa: E731
         if give_up("place"):
             name, lat, lng = DEFAULT_PLACE
             params.update(place=name, lat=lat, lng=lng)
@@ -684,11 +689,16 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
                 assumed.append(said)
                 assumed_keys.append(k)
         if give_up("budget") and params.get("lat") is not None:
-            b = state.get("_suggested_budget") or suggest_budget(guide, params.get("room")) or 3000
+            cheap = re.search(CHEAP, norm(last_user))
+            if cheap and params.get("room") in (None, "any"):
+                params["room"] = "private"
+            b = ((suggest_budget(guide, "private") if cheap else None) or state.get("_suggested_budget")
+                 or suggest_budget(guide, params.get("room")) or 3000)
             params["budget"] = b
             assumed.append(f"up to {money(b)} a night")
             assumed_keys.append("budget")
         if assumed:
+            params["_repeated"] = False
             todo = missing(params)
             if out is not None and todo and any(re.search(ASKED_RE[k], norm(reply)) for k in assumed_keys):
                 reply = None   # the model's reply still asks about something we just assumed
@@ -703,7 +713,7 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
         elif reply is None:
             reply = describe_changes(state, params, guide, last_user)
     elif not todo:
-        reply = summary(params)
+        reply = (reply + " " if reply and out is not None and is_question(norm(last_user)) else "") + summary(params)
     elif "place" in todo and new.get("place") and reply is None:
         reply = f"I couldn't find “{new['place']}” on the map. {POPULAR} Which is closest?"
     elif reply is None:
