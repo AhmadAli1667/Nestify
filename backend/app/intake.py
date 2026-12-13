@@ -714,7 +714,7 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
                 reply = None   # the model's reply still asks about something we just assumed
 
     # We threw away guesses the model made, so its reply may wrap up instead of asking what's left.
-    if dropped and reply and todo and not any(re.search(ASKED_RE[k], norm(reply)) for k in todo):
+    if dropped and reply and todo and ("?" not in reply or not any(re.search(ASKED_RE[k], norm(reply)) for k in todo)):
         reply = None
 
     if refine:
