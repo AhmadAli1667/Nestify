@@ -319,7 +319,7 @@ def faq_answer(text: str) -> str:
     for a, b, ans in FAQ:
         if re.search(a, t) and (not b or re.search(b, t)):
             return ans + " "
-    if not parse_rules(text):
+    if not parse_rules(text) and not find_place(text):
         return "Ha, good question! I'm best at finding you a great place to stay, so let's start there. "
     return ""
 
