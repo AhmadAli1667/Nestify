@@ -295,7 +295,8 @@ def is_question(t: str) -> bool:
     return "?" in t or bool(re.match(r"\s*(what|whats|what's|how|where|which|why|is|are|can|could|should|do|does|tell me)\b", t))
 
 
-CHEAP = r"\b(cheap|cheaper|cheapest|not much money|tight|low budget|student budget|broke|affordable|as low as)\b"
+CHEAP = (r"\b(cheap|cheaper|cheapest|(not|n'?t have|don'?t have) (much|a lot of|enough) money|no money|little money|limited budget|"
+         r"tight|low budget|small budget|student budget|broke|affordable|as low as|on a budget|save money)\b")
 
 # Short answers for common questions, used only when no language model is available.
 FAQ = [
@@ -722,7 +723,11 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
         elif reply is None:
             reply = describe_changes(state, params, guide, last_user)
     elif not todo:
-        reply = (reply + " " if reply and out is not None and last_user.strip().endswith("?") else "") + summary(params)
+        answer = ""
+        if reply and out is not None and last_user.strip().endswith("?"):
+            # Keep their answer, minus any follow-up question: the search is starting now.
+            answer = " ".join(x for x in re.split(r"(?<=[.!?])\s+", reply) if not x.rstrip().endswith("?"))
+        reply = (answer + " You can change anything later. " if answer else "") + summary(params)
     elif "place" in todo and new.get("place") and reply is None:
         reply = f"I couldn't find “{new['place']}” on the map. {POPULAR} Which is closest?"
     elif reply is None:
