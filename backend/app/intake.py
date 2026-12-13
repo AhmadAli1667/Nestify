@@ -325,6 +325,9 @@ def parse_rules(text: str) -> dict:
     t = norm(text)
     p = {}
     pl = find_place(text)
+    # "is Kadıköy safe?" asks about a place; it doesn't say they'll be there.
+    if pl and is_question(t) and not re.search(r"\b(my|our) (office|work|job|campus|uni|school)|\bi('ll| will| am|'m)? ?(work|study|be|intern)", t):
+        pl = None
     if pl:
         suffix = " office" if re.search(r"office|work|intern|job|company", t) else " campus" if re.search(r"stud|campus|univers|school|exchange", t) else ""
         p.update(place=pl["name"] + suffix, lat=pl["lat"], lng=pl["lng"])
@@ -634,6 +637,10 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
                     said.update(parse_rules(m["content"]))
             answer_to_pending(state["_pending"], last_user, state, said)
             spoke_budget = bool(re.search(YES + "|" + UNSURE + "|" + NO + "|" + CHEAP, norm(last_user)))
+            # Safety net: anything the visitor plainly said that the model missed ("a couple of months", "500 lira").
+            for k, v in said.items():
+                if k in KEYS and v is not None and new.get(k) is None and state.get(k) is None:
+                    new[k] = v
             for k in ("guests", "room", "budget"):
                 if (new.get(k) is not None and state.get(k) is None and k not in said and not now
                         and (hist[k] == 0 or (k == "budget" and not spoke_budget))):
@@ -683,7 +690,9 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
             assumed_keys.append("place")
             g = price_guide(lat, lng) if price_guide else None
             guide = {**g, "where": name} if g else None
-        for k, default, said in (("nights", 30, "a month"), ("guests", 1, "just you"), ("room", "any", "any kind of place")):
+        broke = any(m["role"] == "user" and re.search(CHEAP, norm(m["content"])) for m in messages)
+        room_default = ("private", "a private room (the cheaper option)") if broke else ("any", "any kind of place")
+        for k, default, said in (("nights", 30, "a month"), ("guests", 1, "just you"), ("room", *room_default)):
             if give_up(k):
                 params[k] = default
                 assumed.append(said)
@@ -713,7 +722,7 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
         elif reply is None:
             reply = describe_changes(state, params, guide, last_user)
     elif not todo:
-        reply = (reply + " " if reply and out is not None and is_question(norm(last_user)) else "") + summary(params)
+        reply = (reply + " " if reply and out is not None and last_user.strip().endswith("?") else "") + summary(params)
     elif "place" in todo and new.get("place") and reply is None:
         reply = f"I couldn't find “{new['place']}” on the map. {POPULAR} Which is closest?"
     elif reply is None:
