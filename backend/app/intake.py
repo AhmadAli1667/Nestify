@@ -630,7 +630,8 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
 
     if out is not None:
         reply, new = out["reply"].strip(), out.get("params") or {}
-        # Models sometimes leak coordinates despite the instructions: "(lat 41.04, lng 28.98)".
+        # Models sometimes leak coordinates despite the instructions: "(lat 41.04, lng 28.98)", "(41.0765, 29.0370)".
+        reply = re.sub(r"\s*\(\s*-?\d{1,3}\.\d{2,}\s*,\s*-?\d{1,3}\.\d{2,}\s*\)", "", reply)
         reply = re.sub(r"\s*\(?\b(lat(itude)?|lng|lon(gitude)?)\b[\s:=]*-?\d+(\.\d+)?[,;]?\s*((lng|lon(gitude)?)[\s:=]*-?\d+(\.\d+)?)?\)?", "", reply).strip()
         if not refine:
             new = {k: v for k, v in new.items() if k in KEYS and k not in ("min_rating", "max_km")}
