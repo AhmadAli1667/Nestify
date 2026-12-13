@@ -319,6 +319,8 @@ def faq_answer(text: str) -> str:
     for a, b, ans in FAQ:
         if re.search(a, t) and (not b or re.search(b, t)):
             return ans + " "
+    if not parse_rules(text):
+        return "Ha, good question! I'm best at finding you a great place to stay, so let's start there. "
     return ""
 
 
@@ -628,6 +630,8 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
 
     if out is not None:
         reply, new = out["reply"].strip(), out.get("params") or {}
+        # Models sometimes leak coordinates despite the instructions: "(lat 41.04, lng 28.98)".
+        reply = re.sub(r"\s*\(?\b(lat(itude)?|lng|lon(gitude)?)\b[\s:=]*-?\d+(\.\d+)?[,;]?\s*((lng|lon(gitude)?)[\s:=]*-?\d+(\.\d+)?)?\)?", "", reply).strip()
         if not refine:
             new = {k: v for k, v in new.items() if k in KEYS and k not in ("min_rating", "max_km")}
             # A model likes to fill in guests, place type and budget by itself. Accept a guess only for
