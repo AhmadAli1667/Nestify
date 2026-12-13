@@ -35,7 +35,7 @@ You are a helpful person having a normal conversation, not a form. Behind the sc
 
 What you need (put it in params):
 - place: where they'll be every day (office, campus or area in Istanbul), with your best latitude/longitude. If they don't know yet, suggest a few areas that fit what they told you (Levent/Maslak for offices, Şişli or Beşiktaş for central and well connected, Kadıköy for student life and lower prices) and let them pick. If they still can't say, use "Şişli" (central, on the metro) and tell them they can drag the pin later.
-- nights: how long, in nights (1 week = 7, 1 month = 30, "a few months" = 90, "summer" = 60). Unsure: use 30.
+- nights: how long, in nights (1 week = 7, 1 month = 30, "a couple of months" = 60, "a few months" = 90, "summer" = 60, "a semester" = 120). Unsure: use 30.
 - guests: how many people. Unsure, "no", "just me" or no answer: use 1. "Me and my partner/friend" = 2.
 - room: "entire" (whole place of their own), "private" (own room in a shared flat) or "any". Be accommodating: "whole", "apartment", "studio", "my own place" = entire; "room", "shared is fine", "cheapest" = private; "either", "not sure", "whatever is cheaper or nicer" = any. If they hesitate, briefly explain the trade-off (a private room is often about half the price) and offer to show both ("any").
 - budget: the most per night in Turkish lira. Convert other currencies: 1 USD = 42 TRY, 1 EUR = 49 TRY, 1 GBP = 56 TRY, 1 PKR = 0.15 TRY; a monthly budget / 30, weekly / 7. Most visitors don't know prices: use the "Price guide" to tell them the typical range for their area and place type and suggest a concrete number. If they agree, say "no idea", "no budget", "whatever is reasonable" or decline to say, use your suggested number (or the typical price) and say they can change it. A low budget is fine: use it, and gently mention that private rooms or areas a bit further out stretch it further.
@@ -45,7 +45,8 @@ How to talk:
 - Read the whole conversation and "Known so far". Never ask for something already known; if they correct something, use the new value. Pick up everything they mention, even in passing.
 - Ask about at most two things at a time, and when it helps, offer two or three concrete options ("2 weeks, a month, or longer?").
 - If they ask a question (neighbourhoods, transport, safety, costs, what Nestify does, anything about their stay), answer it properly and helpfully first, then gently continue. Chatting off-topic is fine; be friendly, then steer back.
-- If they say "no", "skip", "I don't know" or seem impatient, don't push: assume a sensible value, say what you assumed in a few words, and keep going. If they seem ready, fill in everything still missing with sensible values so they can see results right away.
+- If they say "no", "skip", "I don't know" or dodge a question you asked, don't push: assume a sensible value for that thing, say what you assumed in a few words, and keep going. If they ask to see results now, fill in everything still missing with sensible values.
+- Don't fill in something you haven't asked about yet: ask about it first (with options or a suggestion), so they get a say. The budget especially: always mention the typical price range and suggest a number before using one.
 - If the place is outside Istanbul, kindly say Nestify only covers Istanbul for now and ask where in Istanbul they'll be.
 - Never invent specific listings or prices beyond the price guide.
 - When all five are known, confirm them in one friendly sentence.
@@ -530,6 +531,21 @@ async def merge(known: dict, new: dict, refine: bool = False) -> dict:
     return out
 
 
+ASKED_RE = {
+    "place": r"where|which (part|area)|office|campus|neighbou?rhood|area",
+    "nights": r"how long|how many nights|nights|weeks?|months?",
+    "guests": r"how many (people|guests)|just you|anyone (else|with)|someone|alone|people will|with you|guests",
+    "room": r"private room|entire|own place|place of your own|whole|shared flat|own apartment|room",
+    "budget": r"budget|per night|a night|₺|lira|pay|spend|cost|price",
+}
+
+
+def asked_in(messages: list) -> dict:
+    """How many of our replies asked (or talked) about each thing. Only meaningful for things still missing."""
+    said = [norm(m["content"]) for m in messages if m["role"] == "assistant" and m.get("content")]
+    return {k: sum(1 for t in said if re.search(rx, t)) for k, rx in ASKED_RE.items()}
+
+
 def missing(p: dict) -> list:
     return [k for k in FIELDS if p.get(k) is None or (k == "place" and p.get("lat") is None)]
 
@@ -599,12 +615,26 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
     state["_cheap_budget"] = suggest_budget(guide, "private")   # "I'm a student, not much money"
 
     last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+    hist = asked_in(messages)
+    now = bool(re.search(SHOW_NOW, norm(last_user)))
     out, provider = await ask_models(messages, state, guide, rules)
+    dropped = []
 
     if out is not None:
         reply, new = out["reply"].strip(), out.get("params") or {}
         if not refine:
             new = {k: v for k, v in new.items() if k in KEYS and k not in ("min_rating", "max_km")}
+            # A model likes to fill in guests, place type and budget by itself. Accept a guess only for
+            # something we already asked about (or they asked for results); otherwise ask them first.
+            said = {}
+            for m in messages:
+                if m["role"] == "user":
+                    said.update(parse_rules(m["content"]))
+            answer_to_pending(state["_pending"], last_user, state, said)
+            for k in ("guests", "room", "budget"):
+                if new.get(k) is not None and state.get(k) is None and k not in said and hist[k] == 0 and not now:
+                    new[k] = None
+                    dropped.append(k)
     else:
         reply = None
         if refine:
@@ -637,29 +667,35 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
 
     # Don't ask the same thing a third time, and don't hold back results when the visitor wants them:
     # fill a sensible default and say so. They can change any of it on the results page.
-    assumed = []
+    assumed, assumed_keys = [], []
     if not refine and todo:
         asked0 = state["_asked"]
-        now = bool(re.search(SHOW_NOW, norm(last_user)))
-        give_up = lambda k: k in todo and (now or asked0.get(k, 0) >= 2)  # noqa: E731
+        give_up = lambda k: k in todo and (now or max(asked0.get(k, 0), hist[k]) >= 2)  # noqa: E731
         if give_up("place"):
             name, lat, lng = DEFAULT_PLACE
             params.update(place=name, lat=lat, lng=lng)
             assumed.append(f"central {name} (drag the pin to move it)")
+            assumed_keys.append("place")
             g = price_guide(lat, lng) if price_guide else None
             guide = {**g, "where": name} if g else None
         for k, default, said in (("nights", 30, "a month"), ("guests", 1, "just you"), ("room", "any", "any kind of place")):
             if give_up(k):
                 params[k] = default
                 assumed.append(said)
+                assumed_keys.append(k)
         if give_up("budget") and params.get("lat") is not None:
             b = state.get("_suggested_budget") or suggest_budget(guide, params.get("room")) or 3000
             params["budget"] = b
             assumed.append(f"up to {money(b)} a night")
+            assumed_keys.append("budget")
         if assumed:
             todo = missing(params)
-            if out is not None and todo:
-                reply = None   # the model's reply may still ask about what we just assumed
+            if out is not None and todo and any(re.search(ASKED_RE[k], norm(reply)) for k in assumed_keys):
+                reply = None   # the model's reply still asks about something we just assumed
+
+    # We threw away guesses the model made, so its reply may wrap up instead of asking what's left.
+    if dropped and reply and todo and not any(re.search(ASKED_RE[k], norm(reply)) for k in todo):
+        reply = None
 
     if refine:
         if new.get("place") and params.get("lat") == state.get("lat") and params.get("place") == state.get("place") and new["place"] != state.get("place"):
@@ -675,7 +711,7 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
         reply = faq_answer(last_user) + (rules_turn(last_user, params, guide, new) or rules_turn("", params, guide, {}))
         state["_suggested_budget"] = params.get("_suggested_budget")
     if assumed:
-        reply = f"No problem, I'll assume {' and '.join(assumed)} for now (you can change it later). " + (reply or "")
+        reply = f"No problem, I'll go with {' and '.join(assumed)} for now; you can change it anytime. " + (reply or "")
 
     # Bookkeeping so the next turn understands short answers and doesn't repeat itself.
     pending = todo[0] if todo else None
