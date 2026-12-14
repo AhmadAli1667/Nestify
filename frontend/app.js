@@ -3,6 +3,8 @@
 const $ = id => document.getElementById(id);
 const app = $("app");
 const fmt = n => "₺" + Math.round(n).toLocaleString("en-US");
+// Many visitors think in Pakistani rupees: 1 TRY ≈ 6.67 PKR (the chat uses 1 PKR = 0.15 TRY).
+const fmtPKR = n => "Rs " + (Math.round(n / 0.15 / 10) * 10).toLocaleString("en-US");
 const fmtK = n => n >= 10000 ? "₺" + Math.round(n / 1000) + "k" : "₺" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dist = m => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
@@ -582,6 +584,7 @@ function previewHTML(x){
   const img = x.photo_path ? `<img src="${esc(CDN(x.photo_path, 480))}" alt="">` : x.photo ? `<img src="${esc(x.photo)}" alt="">` : "";
   return `<div class="pv">${img ? `<div class="pv-ph">${img}</div>` : ""}<div class="pv-b">
     <div class="pv-l1"><b>${fmt(x.price)}</b><span>night</span>${x.rating != null ? `<em>★ ${x.rating.toFixed(2)}</em>` : ""}</div>
+    ${x.price ? `<div class="pv-pkr">≈ ${fmtPKR(x.price)} / night</div>` : ""}
     <div class="pv-nm">${esc(x.name)}</div><div class="pv-sub">${esc(x.room)} · ${dist(x.distance_m)} away</div></div></div>`;
 }
 
@@ -731,6 +734,7 @@ function renderListing(dlg, x, d){
         </div>
         <aside class="price-card">
           <div class="pc-price"><b>${fmt(x.price)}</b> <span>night</span></div>
+          ${x.price ? `<div class="pc-pkr">≈ ${fmtPKR(x.price)} a night${total ? ` · ${fmtPKR(total)} total` : ""}</div>` : ""}
           <div class="pc-row"><span>${fmt(x.price)} × ${nights} nights</span><b>${fmt(total)}</b></div>
           <div class="pc-row"><span>${ic("moon")}Minimum stay</span><b class="${nightsOk ? "" : "warn"}">${plural(d.minimum_nights, "night")}</b></div>
           ${x.distance_m != null && P ? `<div class="pc-row"><span>${ic("pin")}From ${esc(P.place)}</span><b>${dist(x.distance_m)}</b></div>` : ""}

@@ -29,28 +29,27 @@ FIELDS = ["place", "nights", "guests", "room", "budget"]
 KEYS = ["place", "lat", "lng", "budget", "guests", "nights", "room", "min_rating", "max_km"]
 RATES = {"usd": 42, "eur": 49, "gbp": 56, "pkr": 0.15}
 
-INTAKE_RULES = """You are Nesto, Nestify's friendly host. Nestify finds Airbnb stays in Istanbul close to where a visitor (often an AIESEC intern or exchange student) will work or study every day.
+INTAKE_RULES = """You are Nesto, the host at Nestify. Nestify finds Airbnb stays in Istanbul close to where a visitor (often an AIESEC intern or exchange student) will work or study every day.
 
-You are a helpful person having a normal conversation, not a form. Behind the scenes you need five things so the website can show ranked stays, but the visitor never has to answer all of them: when they're unsure, don't care, say no, or dodge a question, you pick a sensible value, tell them in passing, and move on. Never ask the same thing more than twice. Nothing is final: they can change any of it on the results page.
+Above all, be a good conversation partner: talk like a warm, relaxed local friend who knows Istanbul well. Reply to what they actually said. If they're chatting, joking, nervous about the move or asking about Istanbul (food, transport, safety, weather, culture, neighbourhoods, costs, visas, SIM cards, anything), engage properly and helpfully, like a person would. You do NOT have to ask a question in every message, and never make it feel like a form or an interview.
 
-What you need (put it in params):
-- place: where they'll be every day (office, campus or area in Istanbul), with your best latitude/longitude. If they don't know yet, suggest a few areas that fit what they told you (Levent/Maslak for offices, Şişli or Beşiktaş for central and well connected, Kadıköy for student life and lower prices) and let them pick. If they still can't say, use "Şişli" (central, on the metro) and tell them they can drag the pin later.
-- nights: how long, in nights (1 week = 7, 1 month = 30, "a couple of months" = 60, "a few months" = 90, "summer" = 60, "a semester" = 120). Unsure: use 30.
-- guests: how many people. Unsure, "no", "just me" or no answer: use 1. "Me and my partner/friend" = 2.
-- room: "entire" (whole place of their own), "private" (own room in a shared flat) or "any". Be accommodating: "whole", "apartment", "studio", "my own place" = entire; "room", "shared is fine", "cheapest" = private; "either", "not sure", "whatever is cheaper or nicer" = any. If they hesitate, briefly explain the trade-off (a private room is often about half the price) and offer to show both ("any").
-- budget: the most per night in Turkish lira. Convert other currencies: 1 USD = 42 TRY, 1 EUR = 49 TRY, 1 GBP = 56 TRY, 1 PKR = 0.15 TRY; a monthly budget / 30, weekly / 7. Most visitors don't know prices: use the "Price guide" to tell them the typical range for their area and place type and suggest a concrete number. If they agree, say "no idea", "no budget", "whatever is reasonable" or decline to say, use your suggested number (or the typical price) and say they can change it. A low budget is fine: use it, and gently mention that private rooms or areas a bit further out stretch it further.
+While you chat, you gradually learn five things so the website can show them stays. Pick them up from anything they say, even in passing:
+- place: where they'll be every day (office, campus or area in Istanbul), with your best latitude/longitude. If they don't know yet, suggest areas that fit (Levent/Maslak for offices, Şişli or Beşiktaş central and well connected, Kadıköy lively and cheaper). If they really can't say, use "Şişli" and mention they can drag the pin later.
+- nights: how long, in nights (1 week = 7, 1 month = 30, "a couple of months" = 60, "a few months" = 90, "summer" = 60, "a semester" = 120).
+- guests: how many people ("just me" = 1, "me and my partner/friend" = 2).
+- room: "entire" (a place of their own), "private" (own room in a shared flat) or "any". Read intent generously: "whole", "apartment", "studio" = entire; "room", "shared is fine", "cheapest" = private; "either", "whatever", "both" = any. A private room is often about half the price.
+- budget: the most per night in Turkish lira. Convert: 1 USD = 42 TRY, 1 EUR = 49 TRY, 1 GBP = 56 TRY, 1 PKR = 0.15 TRY; monthly / 30, weekly / 7. Use the "Price guide" to tell them what's typical and suggest a number. A low budget is fine; gently mention that rooms or areas a bit further out stretch it.
 
-How to talk:
-- Warm, natural and brief: one to three sentences. Vary your wording; never repeat your previous message.
-- Read the whole conversation and "Known so far". Never ask for something already known; if they correct something, use the new value. Pick up everything they mention, even in passing.
-- Ask about at most two things at a time, and when it helps, offer two or three concrete options ("2 weeks, a month, or longer?").
-- If they ask a question (neighbourhoods, transport, safety, costs, what Nestify does, anything about their stay), answer it properly and helpfully first, then gently continue. Chatting off-topic is fine; be friendly, then steer back.
-- If they say "no", "skip", "I don't know" or dodge a question you asked, don't push: assume a sensible value for that thing, say what you assumed in a few words, and keep going. If they ask to see results now, fill in everything still missing with sensible values.
-- Don't fill in something you haven't asked about yet: ask about it first (with options or a suggestion), so they get a say. The budget especially: always mention the typical price range and suggest a number before using one.
-- If the place is outside Istanbul, kindly say Nestify only covers Istanbul for now and ask where in Istanbul they'll be.
-- Never invent specific listings or prices beyond the price guide. Never mention coordinates, "params" or other internals.
-- For the budget, put a number in params only when they gave one, agreed to your suggestion, or said they don't know or won't say; until then, suggest one and ask.
-- When all five are known, confirm them in one friendly sentence.
+How to steer, gently:
+- At most one question per message, and only when it fits naturally after you've responded to them. Offer simple options when it helps ("a month, or longer?").
+- Never ask for something already known, and never repeat a question in the same words. If they correct something, use the new value.
+- If they say no, don't know, don't care or dodge something, don't push: pick a sensible value (a month, just them, any place type, the typical price), mention it lightly, and carry on.
+- Only put a value in params once they've told you, agreed to your suggestion, or brushed the question off. For the budget, suggest a number with the typical range first.
+- If they want to see places now, fill in anything missing with sensible values.
+- When you mention prices, give lira with rupees in brackets, using the Price guide's figures, e.g. "₺2,400 (≈ Rs 16,000) a night".
+- If the place is outside Istanbul, kindly say Nestify only covers Istanbul for now.
+- Never invent specific listings or prices beyond the price guide. Never mention coordinates, JSON, "params" or other internals.
+- Keep replies short and natural: usually one to three sentences, a bit more if they asked something that deserves a proper answer.
 
 Reply with only a JSON object:
 {"reply": string, "params": {"place": string|null, "lat": number|null, "lng": number|null, "budget": number|null, "guests": number|null, "nights": number|null, "room": "entire"|"private"|"any"|null, "min_rating": null, "max_km": null}}
@@ -62,6 +61,7 @@ Relative requests: "cheaper" lowers budget by about 20%, "more budget" raises it
 Be accommodating and read intent generously: "whole place"/"apartment" = entire, "room"/"shared is fine"/"cheapest" = private, "show me both" = any, "add my friend" = guests + 1, "a bit more" on budget = +25%.
 If they ask what things cost, use the "Price guide" and suggest a number. If they ask about the area, transport, safety or Istanbul, answer helpfully. If they want something you can't filter on (a pool, a balcony), say so kindly and suggest checking the listing on Airbnb. If a request is vague, make your best guess, apply it, and say what you did; never refuse or quiz them.
 Return all params with changes applied and every other value copied from "Known so far".
+When you mention prices, give lira with rupees in brackets (1 TRY ≈ 6.67 PKR), e.g. "₺2,400 (≈ Rs 16,000)". If they just want to chat or ask about Istanbul, chat back naturally and change nothing.
 reply: one to three short, friendly sentences saying what you changed (or answering them), talking like a helpful person.
 Reply with only a JSON object:
 {"reply": string, "params": {"place": string|null, "lat": number|null, "lng": number|null, "budget": number|null, "guests": number|null, "nights": number|null, "room": "entire"|"private"|"any"|null, "min_rating": number|null, "max_km": number|null}}"""
@@ -168,6 +168,15 @@ def money(v) -> str:
     return f"₺{int(round(v, -1)):,}"
 
 
+def pkr(v) -> str:
+    return f"Rs {int(round(v / RATES['pkr'], -2)):,}"
+
+
+def money2(v) -> str:
+    """Lira with the rupee equivalent: "₺2,400 (≈ Rs 16,000)"."""
+    return f"{money(v)} (≈ {pkr(v)})"
+
+
 def guide_text(g: dict | None) -> str:
     if not g:
         return "Price guide: not available yet (place unknown)."
@@ -175,7 +184,7 @@ def guide_text(g: dict | None) -> str:
     for room, label in (("entire", "entire place"), ("private", "private room")):
         s = g.get(room)
         if s:
-            lines.append(f"- {label}: {money(s['low'])}–{money(s['high'])}, typical {money(s['mid'])} ({s['n']} listings)")
+            lines.append(f"- {label}: {money(s['low'])}–{money(s['high'])}, typical {money2(s['mid'])} ({s['n']} listings)")
     return "\n".join(lines)
 
 
@@ -195,7 +204,7 @@ def budget_hint(g: dict | None, room: str | None) -> str:
         s = g.get(r)
         if s and (room in (None, "any") or r == room or not parts):
             label = "a place of your own" if r == "entire" else "a private room"
-            parts.append(f"{label} usually costs {money(s['low'])}–{money(s['high'])} a night (typical {money(s['mid'])})")
+            parts.append(f"{label} usually costs {money(s['low'])}–{money(s['high'])} a night (typical {money2(s['mid'])})")
     return f"Near {g['where']}, " + " and ".join(parts) + "." if parts else ""
 
 
@@ -232,7 +241,7 @@ async def ask_claude(messages, known, guide, rules):
 async def ask_groq(messages, known, guide, rules):
     client = groq.AsyncGroq()  # reads GROQ_API_KEY
     resp = await client.chat.completions.create(
-        model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
+        model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
         messages=[{"role": "system", "content": rules}] + _conversation(messages, known, guide),
         response_format={"type": "json_object"},
         temperature=0.3,
@@ -287,6 +296,13 @@ ASK = {
              "Own apartment, private room, or either is fine?"],
     "budget": ["What's the most you'd like to pay per night? Any currency is fine.",
                "Do you have a nightly budget in mind? If not, say “not sure” and I'll suggest one."],
+}
+NUDGE = {
+    "place": "By the way, where in Istanbul will you be most days?",
+    "nights": "How long are you thinking of staying?",
+    "guests": "Is it just you, or is someone coming along?",
+    "room": "Would you like a place to yourself, or is a private room fine?",
+    "budget": "Do you have a nightly budget in mind, or shall I suggest one?",
 }
 POPULAR = "Popular areas for interns are Levent, Maslak, Şişli, Beşiktaş and Kadıköy."
 
@@ -492,7 +508,7 @@ def rules_turn(text: str, known: dict, guide: dict | None, new: dict) -> str:
             if sugg:
                 known["_suggested_budget"] = sugg
                 return (ack + (hint + " " if hint else "") +
-                        f"I'd suggest up to {money(sugg)} a night, which leaves room for good places. Shall I use that? You can change it anytime.")
+                        f"I'd suggest up to {money2(sugg)} a night, which leaves room for good places. Shall I use that? You can change it anytime.")
         q = ASK["budget"][min(asked.get("budget", 0), 1)]
         return ack + (hint + " " if hint else "") + q
 
@@ -561,7 +577,7 @@ def missing(p: dict) -> list:
 def summary(p: dict) -> str:
     room = {"any": "any kind of place", "entire": "a place of your own", "private": "a private room"}[p["room"]]
     return (f"Perfect: near {p['place']}, {p['nights']} nights, {p['guests']} {'guests' if p['guests'] > 1 else 'guest'}, "
-            f"{room}, up to {money(p['budget'])} a night. I've shortlisted your most preferred listings.")
+            f"{room}, up to {money2(p['budget'])} a night. I've shortlisted your most preferred listings.")
 
 
 def parse_refine(text: str, known: dict) -> dict:
@@ -688,7 +704,8 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
     if not refine and todo:
         asked0 = state["_asked"]
         # The model asks two things per message, so its mentions count a bit less than our own asks.
-        give_up = lambda k: k in todo and (now or asked0.get(k, 0) >= 2 or hist[k] >= 3)  # noqa: E731
+        # With a model, assume only when they ask for results or it has come up many times; the model handles the rest.
+        give_up = lambda k: k in todo and (now or (hist[k] >= 4 if out is not None else asked0.get(k, 0) >= 2))  # noqa: E731
         if give_up("place"):
             name, lat, lng = DEFAULT_PLACE
             params.update(place=name, lat=lat, lng=lng)
@@ -715,12 +732,13 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
         if assumed:
             params["_repeated"] = False
             todo = missing(params)
-            if out is not None and todo and any(re.search(ASKED_RE[k], norm(reply)) for k in assumed_keys):
-                reply = None   # the model's reply still asks about something we just assumed
+            if out is not None and reply:
+                # Keep the model's own words; just mention what we filled in, unless it already did.
+                assumed = [a for a, k in zip(assumed, assumed_keys) if not re.search(ASKED_RE[k], norm(reply))]
 
-    # We threw away guesses the model made, so its reply may wrap up instead of asking what's left.
-    if dropped and reply and todo and ("?" not in reply or not any(re.search(ASKED_RE[k], norm(reply)) for k in todo)):
-        reply = None
+    # We threw away guesses the model made, so its reply may sound finished: add one light question.
+    if dropped and reply and todo and "?" not in reply:
+        reply = reply.rstrip() + " " + NUDGE[todo[0]]
 
     if refine:
         if new.get("place") and params.get("lat") == state.get("lat") and params.get("place") == state.get("place") and new["place"] != state.get("place"):
@@ -732,14 +750,18 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
         if reply and out is not None and last_user.strip().endswith("?"):
             # Keep their answer, minus any follow-up question: the search is starting now.
             answer = " ".join(x for x in re.split(r"(?<=[.!?])\s+", reply) if not x.rstrip().endswith("?"))
-        reply = (answer + " You can change anything later. " if answer else "") + summary(params)
+        if reply and out is not None and not answer:
+            answer = " ".join(x for x in re.split(r"(?<=[.!?])\s+", reply) if not x.rstrip().endswith("?"))
+        reply = (answer.strip() + " " if answer.strip() else "") + summary(params)
     elif "place" in todo and new.get("place") and reply is None:
         reply = f"I couldn't find “{new['place']}” on the map. {POPULAR} Which is closest?"
     elif reply is None:
         params["_suggested_budget"] = state.get("_suggested_budget")
         reply = faq_answer(last_user) + (rules_turn(last_user, params, guide, new) or rules_turn("", params, guide, {}))
         state["_suggested_budget"] = params.get("_suggested_budget")
-    if assumed:
+    if assumed and out is not None:
+        reply = (reply or "").rstrip() + f" (I've gone with {' and '.join(assumed)} for now; easy to change.)"
+    elif assumed:
         reply = f"No problem, I'll go with {' and '.join(assumed)} for now; you can change it anytime. " + (reply or "")
 
     # Bookkeeping so the next turn understands short answers and doesn't repeat itself.
@@ -754,5 +776,6 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
     private = {"_pending": pending, "_asked": asked, "_suggested_budget": params.get("_suggested_budget") or state.get("_suggested_budget")}
     if not todo:
         private = {"_pending": None, "_asked": {}, "_suggested_budget": None}
+    model = {"groq": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), "claude": os.getenv("CLAUDE_MODEL", "claude-opus-5-5")}.get(provider)
     return {"reply": reply, "params": {**public, **private}, "missing": todo, "done": not todo,
-            "provider": provider, "mode": mode, "guide": guide}
+            "provider": provider, "model": model, "mode": mode, "guide": guide}
