@@ -1,0 +1,6 @@
+# Website and API
+-r backend/requirements.txt
+
+# Model training (ml/)
+pandas>=2.2
+scikit-learn>=1.5

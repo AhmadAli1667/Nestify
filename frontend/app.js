@@ -14,7 +14,7 @@ const api = (path, body) => fetch(path, body ? {method: "POST", headers: {"Conte
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 
 const NEED = [["place", "Where you'll be"], ["nights", "How long"], ["guests", "Guests"], ["room", "Place type"], ["budget", "Budget"]];
-const PROVIDERS = {claude: "Claude", groq: "Groq", rules: "offline mode"};
+const PROVIDERS = {groq: "Groq", rules: "offline mode"};
 const TOP = 3;   // how many listings get the "highly suggested" treatment
 
 let P = null;                         // the current search

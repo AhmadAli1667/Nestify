@@ -2,7 +2,7 @@
 
 Semester AI project. **Team:** Ahmad Ali, Danyal Asfar, Ali Muhammad.
 
-This file collects everything decided so far (from the Claude Code sessions on 2026-10-07 and 2026-10-08) so any teammate, or a new AI session, can pick the project up without re-reading the chat history.
+This file collects everything decided so far (as of October 2026) so any teammate, or a new AI session, can pick the project up without re-reading the chat history.
 
 ---
 

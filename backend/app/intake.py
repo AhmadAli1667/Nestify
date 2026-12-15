@@ -1,9 +1,8 @@
 """
 Chat intake: turns a conversation into the search inputs, and changes them later.
 
-Providers, in order (NESTIFY_LLM_ORDER, default "claude,groq"):
-  - Claude (ANTHROPIC_API_KEY)  - best at following the conversation
-  - Groq   (GROQ_API_KEY)       - fast backup
+Providers, in order:
+  - Groq (GROQ_API_KEY)         - the language model that holds the conversation
   - Rule-based dialogue manager - always works, no key needed
 
 Whatever a model says, the server only accepts valid values, keeps everything
@@ -18,7 +17,6 @@ import logging
 import os
 import re
 
-import anthropic
 import groq
 import httpx
 
@@ -228,23 +226,6 @@ def _conversation(messages, known, guide):
     return turns
 
 
-async def ask_claude(messages, known, guide, rules):
-    client = anthropic.AsyncAnthropic()  # reads ANTHROPIC_API_KEY
-    resp = await client.beta.messages.create(
-        model=os.getenv("CLAUDE_MODEL", "claude-opus-5-5"),
-        max_tokens=16000,
-        system=rules,
-        messages=_conversation(messages, known, guide),
-        output_config={"effort": os.getenv("CLAUDE_EFFORT", "low"), "format": {"type": "json_schema", "schema": SCHEMA}},
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-    )
-    if resp.stop_reason == "refusal":
-        raise RuntimeError("Claude declined the request")
-    text = next(b.text for b in resp.content if b.type == "text")
-    return json.loads(text)
-
-
 async def ask_groq(messages, known, guide, rules):
     client = groq.AsyncGroq()  # reads GROQ_API_KEY
     resp = await client.chat.completions.create(
@@ -258,14 +239,12 @@ async def ask_groq(messages, known, guide, rules):
 
 
 PROVIDERS = {
-    "claude": (lambda: bool(os.getenv("ANTHROPIC_API_KEY")) and os.getenv("NESTIFY_DISABLE_CLAUDE") != "1", ask_claude,
-               (anthropic.APIError, RuntimeError, StopIteration)),
     "groq": (lambda: bool(os.getenv("GROQ_API_KEY")), ask_groq, (groq.APIError,)),
 }
 
 
 async def ask_models(messages, known, guide, rules):
-    order = [p.strip() for p in os.getenv("NESTIFY_LLM_ORDER", "claude,groq").split(",") if p.strip() in PROVIDERS]
+    order = [p.strip() for p in os.getenv("NESTIFY_LLM_ORDER", "groq").split(",") if p.strip() in PROVIDERS]
     for name in order:
         enabled, fn, errors = PROVIDERS[name]
         if not enabled():
@@ -783,6 +762,6 @@ async def chat(messages: list, known: dict, mode: str = "intake", price_guide=No
     private = {"_pending": pending, "_asked": asked, "_suggested_budget": params.get("_suggested_budget") or state.get("_suggested_budget")}
     if not todo:
         private = {"_pending": None, "_asked": {}, "_suggested_budget": None}
-    model = {"groq": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), "claude": os.getenv("CLAUDE_MODEL", "claude-opus-5-5")}.get(provider)
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b") if provider == "groq" else None
     return {"reply": reply, "params": {**public, **private}, "missing": todo, "done": not todo,
             "provider": provider, "model": model, "mode": mode, "guide": guide}
