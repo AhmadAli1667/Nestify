@@ -106,7 +106,7 @@ A `Dockerfile` is included for other hosts.
 | Member | Contributions |
 |---|---|
 | Ahmad Ali (547376) | Backend API, chat assistant and dialogue manager, website and map, deployment, demo |
-| Danyal Asfar (552124) | Data cleaning, model training and evaluation, ranking design, analysis of limitations |
+| Danyal Asfar (552124) | Data cleaning, model training and evaluation, ranking design, deployment, testing, limitations and analysis |
 
 Both members worked on the report, slides and video, and understand the whole system.
 

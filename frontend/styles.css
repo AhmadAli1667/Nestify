@@ -264,6 +264,8 @@ dialog.detail::backdrop{background:rgba(0,0,0,.45)}
 .ask-head .who{gap:10px}
 .ask-head .who small{font-weight:500;color:var(--ink-3);font-size:12px;margin-left:-4px}
 .ask-head .prov{margin-left:auto;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3)}
+.ask-head .newchat{margin-left:6px;border:1px solid var(--line,#e6e1dc);border-radius:999px;padding:4px 10px;color:var(--ink-2)}
+.ask-head .newchat:hover{color:var(--ink,#1a1a1a);border-color:var(--ink-3)}
 .row{display:flex;gap:8px;align-items:flex-end}
 .row.u{justify-content:flex-end}
 .row.sys{justify-content:center}

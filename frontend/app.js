@@ -101,11 +101,21 @@ function greet(){
 }
 $("examples").addEventListener("click", e => { const b = e.target.closest("button"); if (b){ $("msg").value = b.textContent; $("composer").requestSubmit(); }});
 
-let busy = false;
+let busy = false, chatGen = 0;
+// "New chat": forget the conversation, what Nesto collected and any saved search, then greet again.
+function newChat(){
+  chatGen++;  // a reply still on its way belongs to the old chat and is dropped
+  busy = false; $("sendBtn").disabled = false;
+  P = null; intake.messages = []; intake.known = {}; refine.messages = [];
+  $("prov").textContent = ""; $("examples").hidden = false; $("msg").value = "";
+  save(); greet(); $("msg").focus();
+}
+$("newChat").onclick = newChat;
 $("composer").addEventListener("submit", async e => {
   e.preventDefault();
   const text = $("msg").value.trim();
   if (!text || busy) return;
+  const gen = chatGen;
   busy = true; $("sendBtn").disabled = true; $("examples").hidden = true;
   $("msg").value = ""; say(thread, "u", text);
   intake.messages.push({role: "user", content: text});
@@ -113,6 +123,7 @@ $("composer").addEventListener("submit", async e => {
   try {
     const r = await api("/api/chat", {messages: intake.messages.slice(-24), known: intake.known, mode: "intake"});
     t.remove();
+    if (gen !== chatGen) return;
     intake.known = r.params;
     intake.messages.push({role: "assistant", content: r.reply});
     $("prov").textContent = PROVIDERS[r.provider] || r.provider;
@@ -120,7 +131,9 @@ $("composer").addEventListener("submit", async e => {
     save();
     if (r.done) await handoff(r.params);
   } catch {
-    t.remove(); say(thread, "sys", "Couldn't reach the server. Try again in a moment.");
+    t.remove();
+    if (gen !== chatGen) return;
+    say(thread, "sys", "Couldn't reach the server. Try again in a moment.");
     intake.messages.pop();
   }
   busy = false; $("sendBtn").disabled = false; $("msg").focus();
@@ -132,8 +145,10 @@ async function handoff(k){
   thread.appendChild(h); thread.scrollTop = thread.scrollHeight;
   play(h.querySelector(".hand-anim"), "search", {speed: 1.4});
   P = {place: k.place, lat: k.lat, lng: k.lng, budget: k.budget, guests: k.guests, nights: k.nights, room: k.room, min_rating: null, max_km: 8};
+  const gen = chatGen;
   await sleep(1600);
   h.remove();
+  if (gen !== chatGen) return;  // "New chat" was pressed meanwhile
   refine.messages = [];
   save();
   // Nesto hands over a link to the custom shortlist; the link opens the listings + map page.
