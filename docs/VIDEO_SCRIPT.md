@@ -33,7 +33,7 @@ Before recording:
 
 *Screen: `backend/app/intake.py`, scroll to INTAKE_RULES.*
 
-**A:** The second technique is a **large language model** for the conversation. Our assistant, Nesto, runs on Groq's GPT-OSS 120B model, with Claude as a backup. Its job is to chat naturally and pull out five things: where you'll be every day, how long, how many people, a private room or a whole place, and your budget. It returns them as structured JSON.
+**A:** The second technique is a **large language model** for the conversation. Our assistant, Nesto, runs on Groq's GPT-OSS 120B model. Its job is to chat naturally and pull out five things: where you'll be every day, how long, how many people, a private room or a whole place, and your budget. It returns them as structured JSON.
 
 **A:** We don't trust the model blindly. The server checks every value. If the model guesses something the guest never said, we drop it and ask instead. If no AI service is available, a rule-based parser takes over, so the chat never breaks. And if you don't know your budget, it suggests one from real prices in that area, in lira and in Pakistani rupees.
 
